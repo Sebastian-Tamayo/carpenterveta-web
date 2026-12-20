@@ -83,10 +83,12 @@ function bindContacts(config) {
     else link.removeAttribute("href");
   });
 
-  const instagram = document.querySelector("[data-instagram]");
-  if (instagram && !isPending(socials.instagramProfile)) instagram.href = socials.instagramProfile;
-  const tiktok = document.querySelector("[data-tiktok]");
-  if (tiktok && !isPending(socials.tiktokProfile)) tiktok.href = socials.tiktokProfile;
+  document.querySelectorAll("[data-instagram]").forEach((link) => {
+    if (!isPending(socials.instagramProfile)) link.href = socials.instagramProfile;
+  });
+  document.querySelectorAll("[data-tiktok]").forEach((link) => {
+    if (!isPending(socials.tiktokProfile)) link.href = socials.tiktokProfile;
+  });
 }
 
 function bindNav() {

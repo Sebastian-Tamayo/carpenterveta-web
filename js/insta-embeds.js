@@ -1,10 +1,17 @@
+function toEmbedUrl(url) {
+  const clean = String(url || "").replace(/\/$/, "");
+  if (clean.endsWith("/embed")) return clean;
+  return `${clean}/embed`;
+}
+
 function mountEmbed(card, url) {
   if (card.dataset.mounted === "true") return;
   const iframe = document.createElement("iframe");
-  iframe.src = url;
+  iframe.src = toEmbedUrl(url);
   iframe.loading = "lazy";
-  iframe.title = "Reel del taller";
+  iframe.title = "Publicación de Instagram del taller";
   iframe.setAttribute("allowfullscreen", "");
+  iframe.setAttribute("allow", "autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share");
   iframe.style.width = "100%";
   iframe.style.height = "100%";
   iframe.style.border = "0";
@@ -40,13 +47,21 @@ export function initInstaEmbeds(reels) {
   );
 
   urls.forEach((url) => {
+    const wrap = document.createElement("article");
+    wrap.className = "reel-card";
     const card = document.createElement("button");
     card.type = "button";
     card.className = "reel";
     card.dataset.embedUrl = url;
-    card.textContent = "Reproducir reel";
+    card.textContent = "Ver publicación";
     card.addEventListener("click", () => mountEmbed(card, url));
-    host.append(card);
+    const link = document.createElement("a");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = url;
+    wrap.append(card, link);
+    host.append(wrap);
     observer.observe(card);
   });
 }

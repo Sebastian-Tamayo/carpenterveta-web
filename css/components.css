@@ -328,6 +328,16 @@
   margin-top: var(--space-4);
 }
 
+.reel-card {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.reel-card a {
+  font-size: 0.82rem;
+  word-break: break-all;
+}
+
 .reel {
   aspect-ratio: 9 / 16;
   background: var(--primary);

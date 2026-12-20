@@ -3,7 +3,7 @@
     "name": "Créalo",
     "tagline": "Muebles a medida y carpintería en madera",
     "owner": "[PENDIENTE_RESPONSABLE]",
-    "region": "[PENDIENTE_ZONA]",
+    "region": "territorio nacional",
     "whatsappOrdersE164": "+34652391831",
     "whatsappPublicE164": "+34652391831",
     "phoneDisplay": "652 391 831",
@@ -20,7 +20,10 @@
   "socials": {
     "instagramProfile": "https://www.instagram.com/carpenter.veta/",
     "tiktokProfile": "https://www.tiktok.com/@carpenterveta",
-    "featuredReels": []
+    "featuredReels": [
+      "https://www.instagram.com/p/Cfl6zCBobZa/",
+      "https://www.instagram.com/reel/Cqls6fgoUYn/"
+    ]
   },
   "categories": [
     "Armarios empotrados y vestidores",

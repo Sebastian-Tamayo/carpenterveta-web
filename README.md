@@ -27,7 +27,7 @@ Pensado para Vercel Hobby como sitio estático: se sirven `index.html`, `css/`, 
 | Instagram | [@carpenter.veta](https://www.instagram.com/carpenter.veta/) |
 | TikTok | [@carpenterveta](https://www.tiktok.com/@carpenterveta) |
 
-Responsable y zona geográfica siguen pendientes: no aparecen en la web publicada de origen.
+Zona de trabajo: territorio nacional. El responsable sigue pendiente: no aparece en la web publicada de origen.
 
 ## Alcance
 
