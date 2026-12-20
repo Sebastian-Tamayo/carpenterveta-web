@@ -1,0 +1,43 @@
+{
+  "brand": {
+    "name": "Créalo",
+    "tagline": "Muebles a medida y carpintería en madera",
+    "owner": "[PENDIENTE_RESPONSABLE]",
+    "region": "[PENDIENTE_ZONA]",
+    "whatsappOrdersE164": "+34652391831",
+    "whatsappPublicE164": "+34652391831",
+    "phoneDisplay": "652 391 831",
+    "email": "carpenterveta05092026@gmail.com",
+    "palette": {
+      "primary": "#231F1D",
+      "accent": "#9A5B25",
+      "accentTech": "#3D5A45",
+      "surface": "#FAF7F2",
+      "surfaceAlt": "#F2ECE1",
+      "ink": "#1C1917"
+    }
+  },
+  "socials": {
+    "instagramProfile": "https://www.instagram.com/carpenter.veta/",
+    "tiktokProfile": "https://www.tiktok.com/@carpenterveta",
+    "featuredReels": []
+  },
+  "categories": [
+    "Armarios empotrados y vestidores",
+    "Librerías y estanterías de pared a pared",
+    "Muebles de salón y paneles TV",
+    "Armarios bajo escalera y buhardillas",
+    "Mesas macizas y escritorios a medida",
+    "Aparadores, recibidores y cabeceros"
+  ],
+  "woodFinishes": [
+    { "id": "roble-natural", "name": "Roble Natural", "hex": "#C89D6C" },
+    { "id": "nogal-tostado", "name": "Nogal Americano", "hex": "#6E472B" },
+    { "id": "fresno-claro", "name": "Fresno Nórdico", "hex": "#DFC9A6" },
+    { "id": "laca-blanco", "name": "Lacado Blanco Cálido", "hex": "#F5F2EB" },
+    { "id": "laca-arena", "name": "Lacado Arena Mate", "hex": "#D6CEC2" },
+    { "id": "laca-salvia", "name": "Lacado Verde Salvia", "hex": "#6B7F73" }
+  ],
+  "portfolioBeforeAfter": [],
+  "legalDisclaimerPlano": "Croquis 2D preliminar orientativo configurado por el cliente — Sujeto a comprobación de niveles, escuadras y medición final por el taller de Créalo."
+}

@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Créalo — Muebles a medida y carpintería en madera</title>
+    <meta
+      name="description"
+      content="Muebles a medida en madera: diseña un croquis 2D orientativo, elige acabado y envía la ficha al taller por WhatsApp."
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="css/variables.css" />
+    <link rel="stylesheet" href="css/layout.css" />
+    <link rel="stylesheet" href="css/components.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#contenido">Saltar al contenido</a>
+
+    <header class="site-header" data-header>
+      <div class="site-header__inner wrap">
+        <a class="logo" href="#inicio" data-brand-home>
+          <span class="logo__mark" aria-hidden="true"></span>
+          <span class="logo__word" data-brand-name>Créalo</span>
+        </a>
+        <button
+          class="nav-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="nav-principal"
+          data-nav-toggle
+        >
+          Menú
+        </button>
+        <nav class="nav" id="nav-principal" data-nav>
+          <ul class="nav__list">
+            <li><a href="#muebles">Muebles</a></li>
+            <li><a href="#maderas">Maderas</a></li>
+            <li><a href="#proceso">Proceso</a></li>
+            <li><a href="#disenador">Diseñador 2D</a></li>
+            <li><a href="#preguntas">Preguntas</a></li>
+          </ul>
+          <a class="btn btn--compact" href="#disenador">Diseñar mueble</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="contenido">
+      <section class="hero" id="inicio" aria-labelledby="hero-title">
+        <div class="wrap hero__grid">
+          <div>
+            <p class="hero__brand" data-brand-name>Créalo</p>
+            <h1 id="hero-title">Muebles a medida en madera. Empieza por el croquis.</h1>
+            <p class="hero__lead" data-brand-tagline>
+              Carpintería de taller para armarios, librerías, salón, bajo escalera, mesas y recibidores.
+              El diseñador 2D genera una ficha preliminar; la medición oficial la hace el taller.
+            </p>
+            <div class="btn-group">
+              <a class="btn" href="#disenador">Abrir diseñador 2D</a>
+              <a class="btn btn--ghost" href="#proceso">Ver cómo trabajamos</a>
+            </div>
+            <ul class="hero__badges">
+              <li>Fabricación propia</li>
+              <li>Medición en domicilio</li>
+              <li>Croquis orientativo, sin cobro en la web</li>
+            </ul>
+          </div>
+          <aside class="hero__panel">
+            <p class="section__eyebrow">Taller</p>
+            <p>
+              Solo carpintería y muebles a medida en madera y derivados. Sin obra civil, sin instalaciones.
+            </p>
+            <a class="btn" href="#contacto" data-whatsapp-public>Escribir por WhatsApp</a>
+          </aside>
+        </div>
+      </section>
+
+      <section class="section section--alt" id="muebles" aria-labelledby="muebles-title">
+        <div class="wrap">
+          <span class="section__eyebrow">Catálogo</span>
+          <h2 class="section__title" id="muebles-title">Elige el tipo de mueble.</h2>
+          <p class="section__lead">
+            Seis líneas de trabajo en madera. Pulsa una para llevarla al diseñador.
+          </p>
+          <div class="grid-cards" data-categories></div>
+        </div>
+      </section>
+
+      <section class="section" id="maderas" aria-labelledby="maderas-title">
+        <div class="wrap">
+          <span class="section__eyebrow">Muestrario</span>
+          <h2 class="section__title" id="maderas-title">Maderas y lacados.</h2>
+          <p class="section__lead">
+            Acabados de referencia. El tono real se confirma en taller con muestra física.
+          </p>
+          <div class="swatch-grid" data-finishes></div>
+        </div>
+      </section>
+
+      <section class="section section--alt" id="proceso" aria-labelledby="proceso-title">
+        <div class="wrap">
+          <span class="section__eyebrow">Proceso</span>
+          <h2 class="section__title" id="proceso-title">Cuatro pasos de taller.</h2>
+          <p class="section__lead">
+            El croquis de la web no sustituye la visita. Sirve para llegar a la medición con una idea clara.
+          </p>
+          <ol class="process__steps">
+            <li class="process__step">
+              <span class="process__num">01</span>
+              <h3>Diseño 2D</h3>
+              <p>Configuras tipología, hueco, interior y acabado. Obtienes alzado y planta orientativos.</p>
+            </li>
+            <li class="process__step">
+              <span class="process__num">02</span>
+              <h3>Medición fina</h3>
+              <p>Un técnico visita el espacio, toma medidas reales y revisa niveles, escuadras e instalaciones.</p>
+            </li>
+            <li class="process__step">
+              <span class="process__num">03</span>
+              <h3>Fabricación en taller</h3>
+              <p>Corte, ensamble y acabado en taller, con control propio antes de salir a montaje.</p>
+            </li>
+            <li class="process__step">
+              <span class="process__num">04</span>
+              <h3>Montaje limpio</h3>
+              <p>Instalación en casa, ajuste de herrajes y revisión conjunta al terminar.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section hidden" id="antes-despues" data-before-after-section aria-labelledby="ba-title">
+        <div class="wrap">
+          <span class="section__eyebrow">Obra</span>
+          <h2 class="section__title" id="ba-title">Antes y después.</h2>
+          <div data-before-after></div>
+        </div>
+      </section>
+
+      <section class="section hidden" id="reels" data-reels-section aria-labelledby="reels-title">
+        <div class="wrap">
+          <span class="section__eyebrow">Taller en redes</span>
+          <h2 class="section__title" id="reels-title">Reels del taller.</h2>
+          <div class="reel-grid" data-reels></div>
+        </div>
+      </section>
+
+      <section class="section" id="disenador" aria-labelledby="disenador-title">
+        <div class="wrap">
+          <span class="section__eyebrow">Diseñador 2D</span>
+          <h2 class="section__title" id="disenador-title">Configura el mueble y revisa el croquis.</h2>
+          <p class="section__lead">
+            Cuatro pasos. Los avisos de taller son orientativos. El borrador se guarda en este navegador.
+          </p>
+          <div class="config-layout">
+            <form class="config-panel" data-configurator novalidate>
+              <ol class="config-steps" data-step-labels>
+                <li class="is-active">1. Tipología</li>
+                <li>2. Medidas</li>
+                <li>3. Interior</li>
+                <li>4. Taller</li>
+              </ol>
+
+              <div data-step="1">
+                <fieldset class="choice">
+                  <legend>Tipo de mueble</legend>
+                  <div class="choice__list" data-category-options></div>
+                </fieldset>
+                <fieldset class="choice">
+                  <legend>Encaje</legend>
+                  <div class="choice__list">
+                    <label><input type="radio" name="fit" value="empotrado" checked /> Empotrado entre paredes</label>
+                    <label><input type="radio" name="fit" value="exento" /> Exento</label>
+                    <label><input type="radio" name="fit" value="bajo-escalera" /> Bajo escalera o esquina</label>
+                  </div>
+                </fieldset>
+              </div>
+
+              <div data-step="2" hidden>
+                <div class="templates" data-templates></div>
+                <div class="dims">
+                  <div class="field">
+                    <label for="width">Ancho (cm)</label>
+                    <input id="width" name="width" type="number" min="20" max="600" step="1" required />
+                  </div>
+                  <div class="field">
+                    <label for="height">Alto (cm)</label>
+                    <input id="height" name="height" type="number" min="20" max="400" step="1" required />
+                  </div>
+                  <div class="field">
+                    <label for="depth">Fondo (cm)</label>
+                    <input id="depth" name="depth" type="number" min="15" max="120" step="1" required />
+                  </div>
+                </div>
+                <fieldset class="choice">
+                  <legend>Obstáculos</legend>
+                  <div class="choice__list">
+                    <label class="check"><input type="checkbox" name="obstacle" value="rodapie" /> Rodapié</label>
+                    <label class="check"><input type="checkbox" name="obstacle" value="enchufes" /> Enchufes</label>
+                    <label class="check"><input type="checkbox" name="obstacle" value="vigas" /> Vigas</label>
+                  </div>
+                </fieldset>
+                <div data-step-feedback hidden></div>
+              </div>
+
+              <div data-step="3" hidden>
+                <div class="dims">
+                  <div class="field">
+                    <label for="bodies">Cuerpos</label>
+                    <input id="bodies" name="bodies" type="number" min="1" max="8" value="2" />
+                  </div>
+                  <div class="field">
+                    <label for="shelves">Baldas</label>
+                    <input id="shelves" name="shelves" type="number" min="0" max="12" value="3" />
+                  </div>
+                  <div class="field">
+                    <label for="drawers">Cajones</label>
+                    <input id="drawers" name="drawers" type="number" min="0" max="8" value="0" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="rods">Barras</label>
+                  <input id="rods" name="rods" type="number" min="0" max="4" value="1" />
+                </div>
+                <fieldset class="choice">
+                  <legend>Puertas</legend>
+                  <div class="choice__list">
+                    <label><input type="radio" name="doors" value="abatibles" checked /> Abatibles</label>
+                    <label><input type="radio" name="doors" value="correderas" /> Correderas</label>
+                    <label><input type="radio" name="doors" value="abierto" /> Abierto</label>
+                  </div>
+                </fieldset>
+                <div class="field">
+                  <label for="finish">Madera o lacado</label>
+                  <select id="finish" name="finish" data-finish-select></select>
+                </div>
+              </div>
+
+              <div data-step="4" hidden>
+                <div data-validation></div>
+                <p class="disclaimer" data-disclaimer></p>
+                <label class="check">
+                  <input type="checkbox" name="includePrompt" checked />
+                  Incluir bloque PROMPT IA en el mensaje
+                </label>
+              </div>
+
+              <div class="btn-group" style="margin-top: 1rem">
+                <button class="btn btn--ghost" type="button" data-prev>Anterior</button>
+                <button class="btn" type="button" data-next>Siguiente</button>
+              </div>
+            </form>
+
+            <aside class="viewer-panel">
+              <h3>Alzado y planta</h3>
+              <div data-svg-host></div>
+              <div class="viewer-actions">
+                <button class="btn btn--ghost" type="button" data-export-png>Descargar PNG</button>
+                <button class="btn" type="button" data-send-whatsapp>Enviar ficha por WhatsApp</button>
+              </div>
+              <p class="disclaimer" data-disclaimer></p>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section--alt" id="preguntas" aria-labelledby="faq-title">
+        <div class="wrap faq__grid">
+          <header>
+            <span class="section__eyebrow">Preguntas</span>
+            <h2 class="section__title" id="faq-title">Antes de escribir al taller.</h2>
+            <p class="section__lead">
+              Dudas habituales de un mueble a medida. Si tu hueco es distinto, mándalo por WhatsApp con foto.
+            </p>
+          </header>
+          <div class="faq__list">
+            <details class="faq__item">
+              <summary>¿El croquis 2D es un plano de fabricación?</summary>
+              <p>No. Es una ficha preliminar orientativa. El taller comprueba niveles, escuadras y medidas reales antes de fabricar.</p>
+            </details>
+            <details class="faq__item">
+              <summary>¿Hacéis obra, electricidad o fontanería?</summary>
+              <p>No. Créalo trabaja solo carpintería y muebles a medida en madera y derivados.</p>
+            </details>
+            <details class="faq__item">
+              <summary>¿Qué debo enviar junto al croquis?</summary>
+              <p>La foto original del hueco, las medidas aproximadas y los obstáculos que veas: rodapié, enchufes o vigas.</p>
+            </details>
+            <details class="faq__item">
+              <summary>¿Hay cobro o factura en esta web?</summary>
+              <p>No. La web no cobra ni factura. Sirve para preparar el croquis y la conversación con el taller.</p>
+            </details>
+            <details class="faq__item">
+              <summary>¿Visitáis el domicilio?</summary>
+              <p>Sí. Los proyectos a medida incluyen visita técnica en tu domicilio para la medición fina.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="contacto" aria-labelledby="contacto-title">
+        <div class="wrap contact__grid">
+          <div>
+            <span class="section__eyebrow">Contacto</span>
+            <h2 class="section__title" id="contacto-title">Habla con el taller.</h2>
+            <p class="section__lead">
+              Directo por WhatsApp, sin formularios intermedios. La consulta inicial no implica contratación.
+            </p>
+            <dl class="contact__facts">
+              <div>
+                <dt>Zona</dt>
+                <dd data-region>[PENDIENTE_ZONA]</dd>
+              </div>
+              <div>
+                <dt>Visita</dt>
+                <dd>Proyectos a medida con visita técnica en tu domicilio</dd>
+              </div>
+              <div>
+                <dt>Horario</dt>
+                <dd>Lunes a viernes · 9:00–18:00</dd>
+              </div>
+            </dl>
+          </div>
+          <div class="contact__cta">
+            <p class="section__eyebrow">WhatsApp</p>
+            <p class="contact__phone" data-phone>652 391 831</p>
+            <p>Abre la conversación y adjunta la foto del hueco si ya la tienes.</p>
+            <div class="btn-group">
+              <a class="btn" data-whatsapp-public href="https://wa.me/34652391831">Escribir por WhatsApp</a>
+              <a class="btn btn--ghost" data-tel href="tel:+34652391831">Llamar</a>
+            </div>
+            <p class="disclaimer">
+              Al contactar aceptas que usemos tus datos solo para responder a esta solicitud. No cedemos datos a terceros.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer__grid">
+        <div>
+          <p class="site-footer__logo" data-brand-name>Créalo</p>
+          <p data-brand-tagline>Muebles a medida y carpintería en madera</p>
+          <p data-owner>Responsable: [PENDIENTE_RESPONSABLE]</p>
+        </div>
+        <nav aria-label="Pie de página">
+          <p><a href="#muebles">Muebles</a></p>
+          <p><a href="#disenador">Diseñador 2D</a></p>
+          <p><a href="#preguntas">Preguntas</a></p>
+          <p><a data-instagram href="https://www.instagram.com/carpenter.veta/" rel="noopener noreferrer" target="_blank">Instagram</a></p>
+          <p><a data-tiktok href="https://www.tiktok.com/@carpenterveta" rel="noopener noreferrer" target="_blank">TikTok</a></p>
+        </nav>
+        <div>
+          <p><a data-tel href="tel:+34652391831">652 391 831</a></p>
+          <p><a data-email href="mailto:carpenterveta05092026@gmail.com">carpenterveta05092026@gmail.com</a></p>
+          <p>Lunes a viernes · 9:00–18:00</p>
+        </div>
+      </div>
+      <div class="wrap site-footer__legal">
+        <p data-disclaimer></p>
+        <p>© <span data-year></span> Créalo. Croquis orientativo. Sin cobro en la web.</p>
+      </div>
+    </footer>
+
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>

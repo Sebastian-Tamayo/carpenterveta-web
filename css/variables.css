@@ -1,0 +1,30 @@
+:root {
+  --surface: #faf7f2;
+  --surface-alt: #f2ece1;
+  --primary: #231f1d;
+  --ink: #1c1917;
+  --accent: #9a5b25;
+  --accent-tech: #3d5a45;
+  --muted: #5c534c;
+  --line: rgba(35, 31, 29, 0.14);
+  --line-strong: rgba(35, 31, 29, 0.28);
+  --danger: #8a3324;
+  --ok: #3d5a45;
+  --shadow: 0 18px 40px rgba(35, 31, 29, 0.08);
+
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", serif;
+  --font-body: "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+
+  --space-1: 0.5rem;
+  --space-2: 1rem;
+  --space-3: 1.5rem;
+  --space-4: 2.5rem;
+  --space-5: 4rem;
+  --space-6: 6.5rem;
+
+  --pad-inline: clamp(1.15rem, 4vw, 3.25rem);
+  --max: 72rem;
+  --header-h: 4.15rem;
+  --radius: 2px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}

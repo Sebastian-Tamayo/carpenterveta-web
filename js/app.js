@@ -1,0 +1,138 @@
+import { initBeforeAfter } from "./before-after.js";
+import { initInstaEmbeds } from "./insta-embeds.js";
+import { initConfigurator } from "./configurator.js";
+import { bindExportActions, isPending, whatsappHref } from "./export-order.js";
+
+function setText(selector, value) {
+  document.querySelectorAll(selector).forEach((node) => {
+    node.textContent = value;
+  });
+}
+
+function applyPalette(palette) {
+  if (!palette) return;
+  const root = document.documentElement;
+  if (palette.surface) root.style.setProperty("--surface", palette.surface);
+  if (palette.surfaceAlt) root.style.setProperty("--surface-alt", palette.surfaceAlt);
+  if (palette.primary) root.style.setProperty("--primary", palette.primary);
+  if (palette.ink) root.style.setProperty("--ink", palette.ink);
+  if (palette.accent) root.style.setProperty("--accent", palette.accent);
+  if (palette.accentTech) root.style.setProperty("--accent-tech", palette.accentTech);
+}
+
+function fillCategories(categories) {
+  const host = document.querySelector("[data-categories]");
+  if (!host) return;
+  host.replaceChildren();
+  (categories || []).forEach((name) => {
+    const card = document.createElement("article");
+    card.className = "card";
+    card.innerHTML = `<h3>${name}</h3><p>Carpintería a medida en madera.</p>`;
+    const btn = document.createElement("button");
+    btn.className = "btn btn--ghost";
+    btn.type = "button";
+    btn.dataset.pickCategory = name;
+    btn.textContent = "Llevar al diseñador";
+    card.append(btn);
+    host.append(card);
+  });
+}
+
+function fillFinishes(finishes) {
+  const host = document.querySelector("[data-finishes]");
+  if (!host) return;
+  host.replaceChildren();
+  (finishes || []).forEach((finish) => {
+    const item = document.createElement("article");
+    item.className = "swatch";
+    item.innerHTML = `<span class="swatch__chip" style="background:${finish.hex}"></span><div><strong>${finish.name}</strong><span>${finish.hex}</span></div>`;
+    host.append(item);
+  });
+}
+
+function bindContacts(config) {
+  const { brand, socials } = config;
+  setText("[data-brand-name]", brand.name);
+  setText("[data-brand-tagline]", brand.tagline);
+  setText("[data-owner]", `Responsable: ${brand.owner}`);
+  setText("[data-region]", brand.region);
+  setText("[data-phone]", brand.phoneDisplay);
+  setText("[data-disclaimer]", config.legalDisclaimerPlano);
+  document.querySelector("[data-year]").textContent = String(new Date().getFullYear());
+
+  document.querySelectorAll("[data-tel]").forEach((link) => {
+    if (!isPending(brand.phoneDisplay)) {
+      link.href = "tel:+34652391831";
+      link.textContent = brand.phoneDisplay;
+    }
+  });
+
+  document.querySelectorAll("[data-email]").forEach((link) => {
+    if (!isPending(brand.email)) {
+      link.href = `mailto:${brand.email}`;
+      link.textContent = brand.email;
+    }
+  });
+
+  const publicWa = whatsappHref(
+    brand.whatsappPublicE164,
+    "Hola, vengo de la web y me gustaría pedir presupuesto para un proyecto a medida"
+  );
+  document.querySelectorAll("[data-whatsapp-public]").forEach((link) => {
+    if (publicWa) link.href = publicWa;
+    else link.removeAttribute("href");
+  });
+
+  const instagram = document.querySelector("[data-instagram]");
+  if (instagram && !isPending(socials.instagramProfile)) instagram.href = socials.instagramProfile;
+  const tiktok = document.querySelector("[data-tiktok]");
+  if (tiktok && !isPending(socials.tiktokProfile)) tiktok.href = socials.tiktokProfile;
+}
+
+function bindNav() {
+  const toggle = document.querySelector("[data-nav-toggle]");
+  const nav = document.querySelector("[data-nav]");
+  toggle?.addEventListener("click", () => {
+    const open = toggle.getAttribute("aria-expanded") === "true";
+    toggle.setAttribute("aria-expanded", String(!open));
+    nav?.classList.toggle("is-open", !open);
+  });
+  nav?.querySelectorAll("a").forEach((link) => {
+    link.addEventListener("click", () => {
+      toggle?.setAttribute("aria-expanded", "false");
+      nav.classList.remove("is-open");
+    });
+  });
+}
+
+async function loadConfig() {
+  const response = await fetch("data/site-config.json", { cache: "no-store" });
+  if (!response.ok) throw new Error("No se pudo leer data/site-config.json");
+  return response.json();
+}
+
+async function main() {
+  bindNav();
+  const config = await loadConfig();
+  applyPalette(config.brand?.palette);
+  bindContacts(config);
+  fillCategories(config.categories);
+  fillFinishes(config.woodFinishes);
+  initBeforeAfter(config.portfolioBeforeAfter);
+  initInstaEmbeds(config.socials?.featuredReels);
+  const configurator = initConfigurator(config);
+  if (configurator) {
+    bindExportActions({
+      getState: configurator.getState,
+      getConfig: () => config,
+      getSvg: configurator.getSvg,
+      getIncludePrompt: configurator.getIncludePrompt,
+    });
+  }
+  document.documentElement.dataset.configLoaded = "true";
+}
+
+main().catch((error) => {
+  console.error(error);
+  document.documentElement.dataset.configLoaded = "false";
+});
