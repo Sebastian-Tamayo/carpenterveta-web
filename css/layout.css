@@ -70,6 +70,10 @@ h3 {
   background: var(--surface-alt);
 }
 
+#taller.section {
+  background-color: #e8d3b0;
+}
+
 .section__eyebrow {
   display: inline-block;
   margin-bottom: 0.7rem;

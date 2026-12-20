@@ -276,9 +276,28 @@ function downloadCsv(state) {
   URL.revokeObjectURL(link.href);
 }
 
+function readStorageJson(storage, key, fallback) {
+  try {
+    const raw = storage.getItem(key);
+    if (raw == null || raw === "") return fallback;
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStorageJson(storage, key, value) {
+  try {
+    storage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function savedVariants() {
   try {
-    const data = JSON.parse(localStorage.getItem("crealo-saved-variants") || "{}") || {};
+    const data = readStorageJson(localStorage, "crealo-saved-variants", {}) || {};
     return ["A", "B", "C"].map((slot) => data[slot]).filter((item) => item?.url);
   } catch {
     return [];
@@ -335,15 +354,11 @@ function leadFingerprint(state, contact) {
 }
 
 function readLastLead() {
-  try {
-    return JSON.parse(sessionStorage.getItem("crealo-last-lead") || "null");
-  } catch {
-    return null;
-  }
+  return readStorageJson(sessionStorage, "crealo-last-lead", null);
 }
 
 function writeLastLead(entry) {
-  sessionStorage.setItem("crealo-last-lead", JSON.stringify(entry));
+  writeStorageJson(sessionStorage, "crealo-last-lead", entry);
 }
 
 function withTimeout(promise, ms) {
@@ -408,10 +423,14 @@ async function prepareCloudLead(state, config, svg, contact, includePrompt) {
 }
 
 function isWorkshopMode() {
-  return (
-    new URLSearchParams(window.location.search).get("modo") === "taller" ||
-    Boolean(localStorage.getItem("crealo-sb-auth"))
-  );
+  try {
+    return (
+      new URLSearchParams(window.location.search).get("modo") === "taller" ||
+      Boolean(localStorage.getItem("crealo-sb-auth"))
+    );
+  } catch {
+    return new URLSearchParams(window.location.search).get("modo") === "taller";
+  }
 }
 
 function showPostSendGuide() {
@@ -486,63 +505,79 @@ export function bindExportActions({ getState, getConfig, getSvg, getIncludePromp
   });
 
   waBtn?.addEventListener("click", async () => {
-    const result = validate?.();
-    if (result && !result.ok) {
-      setStatus("Completa las medidas antes de enviar la ficha.");
-      document.getElementById("disenador")?.scrollIntoView({ behavior: "smooth" });
-      return;
-    }
-    const config = getConfig();
-    const state = getState();
-    const contact = readLeadContact();
-    let message = buildOrderMessage(state, config, getIncludePrompt());
     const originalLabel = waBtn.textContent;
+    const originalDisabled = waBtn.disabled;
+    const openWhatsapp = (message) => {
+      const href = whatsappHref("34652391831", message) || `https://wa.me/34652391831?text=${encodeURIComponent(message || "")}`;
+      window.open(href, "_blank", "noopener,noreferrer");
+    };
+    try {
+      const result = validate?.();
+      if (result && !result.ok) {
+        setStatus("Completa las medidas antes de enviar la ficha.");
+        document.getElementById("disenador")?.scrollIntoView({ behavior: "smooth" });
+        return;
+      }
+      const config = getConfig();
+      const state = getState();
+      const contact = readLeadContact();
+      let message = buildOrderMessage(state, config, getIncludePrompt());
 
-    const honeypotFilled = Boolean(contact.website_url);
-    if (!honeypotFilled && isSupabaseEnabled() && contact.consentimiento_rgpd) {
-      const fingerprint = leadFingerprint(state, contact);
-      const lastLead = readLastLead();
-      const reuse =
-        lastLead &&
-        lastLead.fingerprint === fingerprint &&
-        lastLead.leadId &&
-        lastLead.codigoCorto &&
-        Date.now() - Number(lastLead.at || 0) <= 120000;
-      if (reuse) {
-        message = `Ref. Taller: ${lastLead.codigoCorto}\n${message}\nFicha privada taller: ${window.location.origin}/taller.html#pedido=${lastLead.leadId}`;
-      } else {
-        waBtn.disabled = true;
-        waBtn.textContent = "Preparando ficha de taller...";
-        try {
-          const cloud = await withTimeout(
-            prepareCloudLead(state, config, getSvg(), contact, getIncludePrompt()),
-            6500
-          );
-          writeLastLead({
-            fingerprint,
-            leadId: cloud.leadId,
-            codigoCorto: cloud.codigoCorto,
-            at: Date.now(),
-          });
-          message = `Ref. Taller: ${cloud.codigoCorto}\n${message}\nFicha privada taller: ${window.location.origin}/taller.html#pedido=${cloud.leadId}`;
-        } catch {
-          message = buildOrderMessage(state, config, getIncludePrompt());
-        } finally {
-          waBtn.disabled = false;
-          waBtn.textContent = originalLabel;
+      const honeypotFilled = Boolean(contact.website_url);
+      if (!honeypotFilled && isSupabaseEnabled() && contact.consentimiento_rgpd) {
+        const fingerprint = leadFingerprint(state, contact);
+        const lastLead = readLastLead();
+        const reuse =
+          lastLead &&
+          lastLead.fingerprint === fingerprint &&
+          lastLead.leadId &&
+          lastLead.codigoCorto &&
+          Date.now() - Number(lastLead.at || 0) <= 120000;
+        if (reuse) {
+          message = `Ref. Taller: ${lastLead.codigoCorto}\n${message}\nFicha privada taller: ${window.location.origin}/taller.html#pedido=${lastLead.leadId}`;
+        } else {
+          waBtn.disabled = true;
+          waBtn.textContent = "Preparando ficha de taller...";
+          try {
+            const cloud = await withTimeout(
+              prepareCloudLead(state, config, getSvg(), contact, getIncludePrompt()),
+              6500
+            );
+            writeLastLead({
+              fingerprint,
+              leadId: cloud.leadId,
+              codigoCorto: cloud.codigoCorto,
+              at: Date.now(),
+            });
+            message = `Ref. Taller: ${cloud.codigoCorto}\n${message}\nFicha privada taller: ${window.location.origin}/taller.html#pedido=${cloud.leadId}`;
+          } catch {
+            message = `${buildOrderMessage(state, config, getIncludePrompt())}\n${buildShareUrl(state)}`;
+          }
         }
       }
-    }
 
-    const href = whatsappHref("34652391831", message);
-    if (!href) {
-      waBtn.setAttribute("disabled", "true");
-      setStatus("El WhatsApp de pedidos aún no está publicado.");
-      return;
+      const href = whatsappHref("34652391831", message);
+      if (!href) {
+        setStatus("El WhatsApp de pedidos aún no está publicado.");
+        return;
+      }
+      window.open(href, "_blank", "noopener,noreferrer");
+      setStatus("Se abrió WhatsApp. Adjunta la foto original del hueco y, si puedes, el PNG del croquis.");
+      showPostSendGuide();
+    } catch {
+      try {
+        const state = getState();
+        const config = getConfig();
+        const message = `${buildOrderMessage(state, config, getIncludePrompt())}\n${buildShareUrl(state)}`;
+        openWhatsapp(message);
+        setStatus("Se abrió WhatsApp con la ficha. Adjunta la foto original del hueco y, si puedes, el PNG del croquis.");
+      } catch {
+        window.open("https://wa.me/34652391831", "_blank", "noopener,noreferrer");
+      }
+    } finally {
+      waBtn.disabled = originalDisabled;
+      waBtn.textContent = originalLabel;
     }
-    window.open(href, "_blank", "noopener,noreferrer");
-    setStatus("Se abrió WhatsApp. Adjunta la foto original del hueco y, si puedes, el PNG del croquis.");
-    showPostSendGuide();
   });
 
   const syncCompare = () => {
