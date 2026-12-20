@@ -27,6 +27,7 @@
           type="button"
           aria-expanded="false"
           aria-controls="nav-principal"
+          aria-label="Abrir menú"
           data-nav-toggle
         >
           Menú
@@ -62,6 +63,7 @@
             <ul class="hero__badges">
               <li>Fabricación propia</li>
               <li>Medición en domicilio</li>
+              <li>Zona: <span data-region>territorio nacional</span></li>
               <li>Croquis orientativo, sin cobro en la web</li>
             </ul>
           </div>
@@ -72,6 +74,27 @@
             </p>
             <a class="btn" href="#contacto" data-whatsapp-public>Escribir por WhatsApp</a>
           </aside>
+        </div>
+      </section>
+
+      <section class="trust" aria-label="Cómo empezar">
+        <div class="wrap trust__grid">
+          <article>
+            <h2>1. Elige el mueble</h2>
+            <p>Armario, librería, salón, bajo escalera, mesa o recibidor. Todo en madera.</p>
+          </article>
+          <article>
+            <h2>2. Mide el hueco</h2>
+            <p>Con una cinta métrica basta. Ancho, alto y fondo aproximados. La medida oficial la toma el taller.</p>
+          </article>
+          <article>
+            <h2>3. Revisa el croquis</h2>
+            <p>El alzado y la planta se actualizan al momento. No es un plano de fabricación.</p>
+          </article>
+          <article>
+            <h2>4. Envía por WhatsApp</h2>
+            <p>Manda la ficha, el PNG y la foto del hueco. En la web no se paga nada.</p>
+          </article>
         </div>
       </section>
 
@@ -158,14 +181,22 @@
           <p class="section__lead">
             Cuatro pasos. Los avisos de taller son orientativos. El borrador se guarda en este navegador.
           </p>
+          <div class="draft-banner hidden" data-draft-banner>
+            <p>Hay un borrador guardado en este navegador.</p>
+            <div class="btn-group">
+              <button class="btn btn--compact" type="button" data-draft-continue>Continuar el borrador</button>
+              <button class="btn btn--ghost btn--compact" type="button" data-draft-reset>Empezar de cero</button>
+            </div>
+          </div>
           <div class="config-layout">
             <form class="config-panel" data-configurator novalidate>
               <ol class="config-steps" data-step-labels>
-                <li class="is-active">1. Tipología</li>
+                <li class="is-active" aria-current="step">1. Tipología</li>
                 <li>2. Medidas</li>
                 <li>3. Interior</li>
                 <li>4. Taller</li>
               </ol>
+              <p class="step-status" data-step-status aria-live="polite">Paso 1 de 4: tipología y encaje.</p>
 
               <div data-step="1">
                 <fieldset class="choice">
@@ -183,6 +214,14 @@
               </div>
 
               <div data-step="2" hidden>
+                <div class="measure-guide">
+                  <h3>Cómo medir el hueco</h3>
+                  <ul>
+                    <li>Mide ancho, alto y fondo en tres puntos. Quédate con la medida más pequeña.</li>
+                    <li>Anota rodapié, enchufes y vigas. El croquis no sustituye la visita.</li>
+                    <li>Para un armario con perchas, el fondo útil orientativo parte de 55 cm.</li>
+                  </ul>
+                </div>
                 <div class="templates" data-templates></div>
                 <div class="dims">
                   <div class="field">
@@ -206,7 +245,10 @@
                     <label class="check"><input type="checkbox" name="obstacle" value="vigas" /> Vigas</label>
                   </div>
                 </fieldset>
-                <div data-step-feedback hidden></div>
+                <div data-step-feedback hidden aria-live="assertive"></div>
+                <p class="mobile-jump">
+                  <a href="#croquis">Ver el croquis</a>
+                </p>
               </div>
 
               <div data-step="3" hidden>
@@ -243,7 +285,11 @@
               </div>
 
               <div data-step="4" hidden>
-                <div data-validation></div>
+                <div data-validation aria-live="polite"></div>
+                <div class="scope-note">
+                  <p><strong>Qué es.</strong> Una ficha preliminar con medidas aproximadas, interior y acabado.</p>
+                  <p><strong>Qué no es.</strong> No es presupuesto, ni plano de fabricación, ni un pedido cobrado en la web.</p>
+                </div>
                 <p class="disclaimer" data-disclaimer></p>
                 <label class="check">
                   <input type="checkbox" name="includePrompt" checked />
@@ -257,13 +303,15 @@
               </div>
             </form>
 
-            <aside class="viewer-panel">
+            <aside class="viewer-panel" id="croquis">
               <h3>Alzado y planta</h3>
+              <p class="config-summary" data-config-summary>Completa las medidas para ver el resumen de la ficha.</p>
               <div data-svg-host></div>
               <div class="viewer-actions">
                 <button class="btn btn--ghost" type="button" data-export-png>Descargar PNG</button>
                 <button class="btn" type="button" data-send-whatsapp>Enviar ficha por WhatsApp</button>
               </div>
+              <p class="send-status" data-send-status aria-live="polite"></p>
               <p class="disclaimer" data-disclaimer></p>
             </aside>
           </div>
@@ -299,6 +347,14 @@
             <details class="faq__item">
               <summary>¿Visitáis el domicilio?</summary>
               <p>Sí. Los proyectos a medida incluyen visita técnica en tu domicilio para la medición fina.</p>
+            </details>
+            <details class="faq__item">
+              <summary>¿Cómo mido el hueco?</summary>
+              <p>Mide ancho, alto y fondo en tres puntos y usa la medida más pequeña. Anota rodapié, enchufes y vigas. Con una cinta métrica basta: la medida oficial la toma el taller.</p>
+            </details>
+            <details class="faq__item">
+              <summary>¿En qué zona trabajáis?</summary>
+              <p>Territorio nacional. Los proyectos a medida incluyen visita técnica en tu domicilio.</p>
             </details>
           </div>
         </div>

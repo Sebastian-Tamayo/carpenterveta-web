@@ -94,16 +94,21 @@ function bindContacts(config) {
 function bindNav() {
   const toggle = document.querySelector("[data-nav-toggle]");
   const nav = document.querySelector("[data-nav]");
+  const setOpen = (open) => {
+    toggle?.setAttribute("aria-expanded", String(open));
+    toggle?.setAttribute("aria-label", open ? "Cerrar menú" : "Abrir menú");
+    nav?.classList.toggle("is-open", open);
+  };
+
   toggle?.addEventListener("click", () => {
     const open = toggle.getAttribute("aria-expanded") === "true";
-    toggle.setAttribute("aria-expanded", String(!open));
-    nav?.classList.toggle("is-open", !open);
+    setOpen(!open);
   });
   nav?.querySelectorAll("a").forEach((link) => {
-    link.addEventListener("click", () => {
-      toggle?.setAttribute("aria-expanded", "false");
-      nav.classList.remove("is-open");
-    });
+    link.addEventListener("click", () => setOpen(false));
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") setOpen(false);
   });
 }
 
@@ -129,6 +134,7 @@ async function main() {
       getConfig: () => config,
       getSvg: configurator.getSvg,
       getIncludePrompt: configurator.getIncludePrompt,
+      validate: configurator.validate,
     });
   }
   document.documentElement.dataset.configLoaded = "true";

@@ -71,17 +71,34 @@ export async function exportSvgPng(svgMarkup, filename = "crealo-croquis.png") {
   URL.revokeObjectURL(link.href);
 }
 
-export function bindExportActions({ getState, getConfig, getSvg, getIncludePrompt }) {
+export function bindExportActions({ getState, getConfig, getSvg, getIncludePrompt, validate }) {
   const pngBtn = document.querySelector("[data-export-png]");
   const waBtn = document.querySelector("[data-send-whatsapp]");
+  const status = document.querySelector("[data-send-status]");
+
+  const setStatus = (text) => {
+    if (status) status.textContent = text;
+  };
 
   pngBtn?.addEventListener("click", async () => {
+    const result = validate?.();
+    if (result && !result.ok) {
+      setStatus("Completa ancho, alto y fondo antes de descargar el PNG.");
+      return;
+    }
     const svg = getSvg();
     if (!svg) return;
     await exportSvgPng(svg);
+    setStatus("PNG descargado. Adjúntalo en WhatsApp junto con la foto del hueco.");
   });
 
   waBtn?.addEventListener("click", () => {
+    const result = validate?.();
+    if (result && !result.ok) {
+      setStatus("Completa las medidas antes de enviar la ficha.");
+      document.getElementById("disenador")?.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
     const config = getConfig();
     const state = getState();
     const href = whatsappHref(
@@ -90,8 +107,10 @@ export function bindExportActions({ getState, getConfig, getSvg, getIncludePromp
     );
     if (!href) {
       waBtn.setAttribute("disabled", "true");
+      setStatus("El WhatsApp de pedidos aún no está publicado.");
       return;
     }
     window.open(href, "_blank", "noopener,noreferrer");
+    setStatus("Se abrió WhatsApp. Adjunta la foto original del hueco y, si puedes, el PNG del croquis.");
   });
 }

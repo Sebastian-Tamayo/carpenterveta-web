@@ -17,6 +17,11 @@
   filter: brightness(1.05);
 }
 
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .btn--ghost {
   background: transparent;
   color: var(--primary);
@@ -210,11 +215,76 @@
   border-left-color: var(--ok);
 }
 
+.viewer-panel {
+  position: sticky;
+  top: calc(var(--header-h) + 0.85rem);
+}
+
 .viewer-panel svg {
   width: 100%;
   height: auto;
   background: var(--surface);
   border: 1px solid var(--line);
+}
+
+.draft-banner,
+.measure-guide,
+.scope-note {
+  margin: 0 0 1rem;
+  padding: 0.9rem 1rem;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+}
+
+.draft-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 1.1rem;
+}
+
+.draft-banner p,
+.measure-guide h3,
+.scope-note p,
+.step-status,
+.config-summary,
+.send-status {
+  margin: 0;
+}
+
+.measure-guide h3 {
+  margin-bottom: 0.45rem;
+  font-size: 1.05rem;
+}
+
+.measure-guide ul {
+  margin: 0;
+  padding-left: 1.15rem;
+  color: var(--muted);
+}
+
+.scope-note {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.step-status,
+.config-summary,
+.send-status {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.config-summary,
+.send-status {
+  margin: 0.55rem 0 0.8rem;
+}
+
+.mobile-jump {
+  display: none;
+  margin: 0.4rem 0 0;
 }
 
 .viewer-actions {
@@ -347,6 +417,16 @@
   border: 0;
   cursor: pointer;
   width: 100%;
+}
+
+@media (max-width: 960px) {
+  .viewer-panel {
+    position: static;
+  }
+
+  .mobile-jump {
+    display: block;
+  }
 }
 
 @media (max-width: 760px) {

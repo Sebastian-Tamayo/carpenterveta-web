@@ -69,6 +69,26 @@ function loadDraft() {
   }
 }
 
+function draftHasMeasures(state) {
+  return Boolean(state && state.width && state.height && state.depth);
+}
+
+const STEP_COPY = [
+  "Paso 1 de 4: tipología y encaje.",
+  "Paso 2 de 4: medidas del hueco.",
+  "Paso 3 de 4: interior, puertas y acabado.",
+  "Paso 4 de 4: revisión de taller.",
+];
+
+function renderSummary(host, state) {
+  if (!host) return;
+  if (!state.width || !state.height || !state.depth) {
+    host.textContent = "Completa las medidas para ver el resumen de la ficha.";
+    return;
+  }
+  host.textContent = `${state.category} · ${state.width} × ${state.height} × ${state.depth} cm · ${state.doors} · ${state.finishName || "acabado pendiente"}`;
+}
+
 function renderValidation(host, result) {
   if (!host) return;
   const blocks = [];
@@ -94,9 +114,13 @@ export function initConfigurator(config) {
   const validationHost = form.querySelector("[data-validation]");
   const stepFeedback = form.querySelector("[data-step-feedback]");
   const svgHost = document.querySelector("[data-svg-host]");
+  const summaryHost = document.querySelector("[data-config-summary]");
+  const statusHost = document.querySelector("[data-step-status]");
+  const draftBanner = document.querySelector("[data-draft-banner]");
   const labels = [...form.querySelectorAll("[data-step-labels] li")];
   let step = 1;
   let lastSvg = "";
+  const savedDraft = loadDraft();
 
   (config.categories || []).forEach((name, index) => {
     const label = document.createElement("label");
@@ -124,7 +148,10 @@ export function initConfigurator(config) {
     templatesHost.append(btn);
   });
 
-  applyState(form, loadDraft());
+  applyState(form, savedDraft);
+  if (draftBanner && draftHasMeasures(savedDraft)) {
+    draftBanner.classList.remove("hidden");
+  }
 
   function showStep(next) {
     step = Math.min(4, Math.max(1, next));
@@ -132,10 +159,14 @@ export function initConfigurator(config) {
       panel.hidden = Number(panel.dataset.step) !== step;
     });
     labels.forEach((label, index) => {
-      label.classList.toggle("is-active", index + 1 === step);
+      const active = index + 1 === step;
+      label.classList.toggle("is-active", active);
+      if (active) label.setAttribute("aria-current", "step");
+      else label.removeAttribute("aria-current");
     });
     form.querySelector("[data-prev]").disabled = step === 1;
     form.querySelector("[data-next]").textContent = step === 4 ? "Revisar croquis" : "Siguiente";
+    if (statusHost) statusHost.textContent = STEP_COPY[step - 1];
   }
 
   function refresh() {
@@ -155,6 +186,11 @@ export function initConfigurator(config) {
       }
     }
     lastSvg = mountSvg(svgHost, state, config.legalDisclaimerPlano);
+    renderSummary(summaryHost, state);
+    const sendBtn = document.querySelector("[data-send-whatsapp]");
+    const pngBtn = document.querySelector("[data-export-png]");
+    if (sendBtn) sendBtn.disabled = !result.ok;
+    if (pngBtn) pngBtn.disabled = !result.ok;
     return { state, result };
   }
 
@@ -190,6 +226,29 @@ export function initConfigurator(config) {
       refresh();
       document.getElementById("disenador")?.scrollIntoView({ behavior: "smooth" });
     });
+  });
+
+  draftBanner?.querySelector("[data-draft-continue]")?.addEventListener("click", () => {
+    draftBanner.classList.add("hidden");
+    document.getElementById("disenador")?.scrollIntoView({ behavior: "smooth" });
+  });
+
+  draftBanner?.querySelector("[data-draft-reset]")?.addEventListener("click", () => {
+    localStorage.removeItem(STORAGE_KEY);
+    form.reset();
+    applyState(form, {
+      category: config.categories?.[0] || "",
+      fit: "empotrado",
+      doors: "abatibles",
+      bodies: 2,
+      shelves: 3,
+      drawers: 0,
+      rods: 1,
+      includePrompt: true,
+    });
+    draftBanner.classList.add("hidden");
+    showStep(1);
+    refresh();
   });
 
   showStep(1);
