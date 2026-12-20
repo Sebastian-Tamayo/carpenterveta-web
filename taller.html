@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Taller · Créalo</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="css/variables.css" />
+    <link rel="stylesheet" href="css/layout.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <style>
+      .taller-shell { padding: 1.4rem 0 3rem; }
+      .taller-back { display: block; margin-bottom: 1rem; }
+      .taller-card, .lead-card, .obra-card {
+        background: #fffdf9;
+        border: var(--border-wood-subtle, 1px solid rgba(35, 31, 29, 0.12));
+        box-shadow: var(--shadow-atelier, 0 10px 28px rgba(35, 31, 29, 0.06));
+        padding: 1rem 1.1rem;
+        margin-top: 0.9rem;
+      }
+      .taller-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
+      .taller-tabs button.is-active { background: #231f1d; color: #faf7f2; }
+      .taller-toolbar { display: grid; gap: 0.7rem; }
+      .lead-card.is-target { outline: 2px solid #9a5b25; }
+      .lead-photos { display: grid; gap: 0.7rem; margin-top: 0.7rem; }
+      .lead-photos img { width: 100%; background: #f2ece1; }
+      .taller-note { color: #5c534c; }
+      @media (min-width: 760px) {
+        .taller-toolbar { grid-template-columns: 1fr 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap taller-shell">
+      <a class="taller-back" href="index.html">← Volver a la web pública</a>
+      <p class="section__eyebrow">Oficina de taller</p>
+      <h1>Panel privado de Créalo</h1>
+      <p class="taller-note" data-supabase-warning hidden>
+        supabase.url aún no está rellenado en data/site-config.json. El panel no puede conectar hasta entonces.
+      </p>
+
+      <section id="admin-login-view" class="taller-card">
+        <h2>Acceso privado</h2>
+        <form data-admin-login>
+          <div class="field">
+            <label for="admin-email">Email</label>
+            <input id="admin-email" name="email" type="email" autocomplete="username" required />
+          </div>
+          <div class="field">
+            <label for="admin-password">Contraseña</label>
+            <input id="admin-password" name="password" type="password" autocomplete="current-password" required />
+          </div>
+          <button class="btn" type="submit">Entrar</button>
+          <p class="taller-note" data-login-status aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section id="admin-app-view" hidden>
+        <div class="taller-card">
+          <p>Sesión: <strong data-admin-user></strong></p>
+          <button class="btn btn--ghost" type="button" data-admin-logout>Cerrar sesión</button>
+        </div>
+
+        <div class="taller-tabs" role="tablist">
+          <button class="btn btn--ghost is-active" type="button" data-tab="solicitudes">Solicitudes y Mediciones</button>
+          <button class="btn btn--ghost" type="button" data-tab="obras">Publicar Obras y Reels</button>
+        </div>
+
+        <section data-panel="solicitudes">
+          <div class="taller-toolbar">
+            <div class="field">
+              <label for="lead-estado">Estado</label>
+              <select id="lead-estado" data-lead-estado>
+                <option value="">Todos</option>
+                <option value="nuevo">nuevo</option>
+                <option value="en_medicion">en_medicion</option>
+                <option value="presupuestado">presupuestado</option>
+                <option value="en_taller">en_taller</option>
+                <option value="instalado">instalado</option>
+                <option value="descartado">descartado</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="lead-search">Buscar código, nombre o zona</label>
+              <input id="lead-search" data-lead-search type="search" />
+            </div>
+          </div>
+          <div data-lead-list></div>
+        </section>
+
+        <section data-panel="obras" hidden>
+          <form class="taller-card" data-obra-form>
+            <h2>Publicar obra o reel</h2>
+            <div class="field">
+              <label for="obra-tipo">Tipo</label>
+              <select id="obra-tipo" name="tipo">
+                <option value="antes_despues">Antes y Después</option>
+                <option value="galeria">Foto Galería</option>
+                <option value="reel">Reel Instagram/TikTok</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="obra-titulo">Título</label>
+              <input id="obra-titulo" name="titulo" type="text" required />
+            </div>
+            <div class="field">
+              <label for="obra-categoria">Categoría</label>
+              <input id="obra-categoria" name="categoria" type="text" />
+            </div>
+            <div class="field">
+              <label for="obra-acabado">Acabado</label>
+              <input id="obra-acabado" name="acabado" type="text" />
+            </div>
+            <div class="field">
+              <label for="obra-medidas">Medidas</label>
+              <input id="obra-medidas" name="medidas" type="text" />
+            </div>
+            <div class="field" data-obra-before>
+              <label for="obra-antes">Foto antes o foto de galería</label>
+              <div class="file-picker">
+                <input class="file-picker__input" id="obra-antes" name="antes" type="file" accept="image/*" />
+                <label class="btn btn--ghost btn--compact" for="obra-antes">Elegir archivo</label>
+                <span class="file-picker__name" data-file-name>Ningún archivo elegido</span>
+              </div>
+            </div>
+            <div class="field" data-obra-after>
+              <label for="obra-despues">Foto después</label>
+              <div class="file-picker">
+                <input class="file-picker__input" id="obra-despues" name="despues" type="file" accept="image/*" />
+                <label class="btn btn--ghost btn--compact" for="obra-despues">Elegir archivo</label>
+                <span class="file-picker__name" data-file-name>Ningún archivo elegido</span>
+              </div>
+            </div>
+            <div class="field" data-obra-reel hidden>
+              <label for="obra-reel">URL del reel</label>
+              <input id="obra-reel" name="reel_url" type="url" />
+            </div>
+            <button class="btn" type="submit">Publicar</button>
+            <p class="taller-note" data-obra-status aria-live="polite"></p>
+          </form>
+          <div data-obra-list></div>
+        </section>
+      </section>
+    </main>
+    <script type="module" src="js/taller-admin.js"></script>
+  </body>
+</html>

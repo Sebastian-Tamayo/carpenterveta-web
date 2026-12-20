@@ -1,0 +1,130 @@
+{
+  "brand": {
+    "name": "Créalo",
+    "tagline": "Muebles a medida y carpintería en madera",
+    "owner": "Alexander Olaya Tamayo",
+    "region": "Territorio nacional",
+    "whatsappOrdersE164": "+34652391831",
+    "whatsappPublicE164": "+34652391831",
+    "phoneDisplay": "652 391 831",
+    "email": "carpenterveta05092026@gmail.com",
+    "palette": {
+      "primary": "#231F1D",
+      "accent": "#9A5B25",
+      "accentTech": "#3D5A45",
+      "surface": "#FAF7F2",
+      "surfaceAlt": "#F2ECE1",
+      "ink": "#1C1917"
+    }
+  },
+  "socials": {
+    "instagramProfile": "https://www.instagram.com/carpenter.veta/",
+    "tiktokProfile": "https://www.tiktok.com/@carpenterveta",
+    "featuredReels": [
+      "https://www.instagram.com/p/Cfl6zCBobZa/",
+      "https://www.instagram.com/reel/Cqls6fgoUYn/"
+    ]
+  },
+  "categories": [
+    "Armarios empotrados y vestidores",
+    "Librerías y estanterías de pared a pared",
+    "Muebles de salón y paneles TV",
+    "Armarios bajo escalera y buhardillas",
+    "Mesas macizas y escritorios a medida",
+    "Aparadores, recibidores y cabeceros"
+  ],
+  "categoryNotes": {
+    "Aparadores, recibidores y cabeceros": "Cabeceros y dormitorios a medida"
+  },
+  "woodFinishes": [
+    { "id": "roble-natural", "name": "Roble Natural", "hex": "#C89D6C", "surfaceType": "wood", "touchNote": "Veta natural de poro sedoso" },
+    { "id": "nogal-tostado", "name": "Nogal Americano", "hex": "#6E472B", "surfaceType": "wood", "touchNote": "Veta profunda nogal tostado" },
+    { "id": "fresno-claro", "name": "Fresno Nórdico", "hex": "#DFC9A6", "surfaceType": "wood", "touchNote": "Veta clara luminosa" },
+    { "id": "laca-blanco", "name": "Lacado Blanco Cálido", "hex": "#F5F2EB", "surfaceType": "lacquer", "touchNote": "Laca mate tacto seda" },
+    { "id": "laca-arena", "name": "Lacado Arena Mate", "hex": "#D6CEC2", "surfaceType": "lacquer", "touchNote": "Laca mate cálida antihuella" },
+    { "id": "laca-salvia", "name": "Lacado Verde Salvia", "hex": "#6B7F73", "surfaceType": "lacquer", "touchNote": "Laca mate verde taller" }
+  ],
+  "workshopPresets": [
+    {
+      "id": "vestidor-empotrado",
+      "title": "Vestidor pared a pared",
+      "subtitle": "240 × 255 × 60 cm · 3 cuerpos",
+      "category": "Armarios empotrados y vestidores",
+      "fit": "empotrado",
+      "width": 240,
+      "height": 255,
+      "depth": 60,
+      "bodies": 3,
+      "bays": 3,
+      "shelves": 6,
+      "drawers": 4,
+      "rods": 2,
+      "rails": 2,
+      "doors": "abatibles"
+    },
+    {
+      "id": "bajo-escalera",
+      "title": "Armario bajo escalera",
+      "subtitle": "210 × 220/110 × 55 cm · aprovechamiento",
+      "category": "Armarios bajo escalera y buhardillas",
+      "fit": "bajo-escalera",
+      "width": 210,
+      "height": 220,
+      "heightMin": 110,
+      "altoMenor": 110,
+      "slopedCeiling": true,
+      "techoInclinado": true,
+      "depth": 55,
+      "bodies": 3,
+      "bays": 3,
+      "shelves": 5,
+      "drawers": 3,
+      "rods": 1,
+      "rails": 1,
+      "doors": "abatibles"
+    },
+    {
+      "id": "libreria-salon",
+      "title": "Librería y salón TV",
+      "subtitle": "300 × 240 × 40 cm · frente mixto",
+      "category": "Librerías y estanterías de pared a pared",
+      "fit": "empotrado",
+      "width": 300,
+      "height": 240,
+      "depth": 40,
+      "bodies": 4,
+      "bays": 4,
+      "shelves": 12,
+      "drawers": 2,
+      "rods": 0,
+      "rails": 0,
+      "doors": "abatibles"
+    },
+    {
+      "id": "gabanero-entrada",
+      "title": "Gabanero de recibidor",
+      "subtitle": "140 × 245 × 45 cm · fondo reducido",
+      "category": "Aparadores, recibidores y cabeceros",
+      "fit": "empotrado",
+      "width": 140,
+      "height": 245,
+      "depth": 45,
+      "bodies": 2,
+      "bays": 2,
+      "shelves": 5,
+      "drawers": 2,
+      "rods": 0,
+      "rails": 0,
+      "doors": "abatibles"
+    }
+  ],
+  "portfolioBeforeAfter": [],
+  "portfolioGallery": [],
+  "legalDisclaimerPlano": "Croquis técnico 2D orientativo generado en Créalo — Sujeto a verificación de escuadras, desplomes y medición oficial de taller.",
+  "supabase": {
+    "url": "https://dpgnmhvyhxwrfeamepzq.supabase.co",
+    "anonKey": "sb_publishable_ayHyRTJPqOgmJCg_Va_FxQ_EhVlTmE-",
+    "bucketLeads": "crealo-leads",
+    "bucketPortfolio": "crealo-portfolio"
+  }
+}

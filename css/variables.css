@@ -1,0 +1,41 @@
+:root {
+  --surface: #faf7f2;
+  --surface-alt: #f2ece1;
+  --primary: #231f1d;
+  --ink: #1c1917;
+  --accent: #9a5b25;
+  --accent-tech: #3d5a45;
+  --muted: #5c534c;
+  --line: rgba(35, 31, 29, 0.14);
+  --line-strong: rgba(35, 31, 29, 0.28);
+  --danger: #8a3324;
+  --ok: #3d5a45;
+  --shadow: 0 18px 40px rgba(35, 31, 29, 0.08);
+
+  --font-editorial: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono-cad: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-display: var(--font-editorial);
+  --font-body: var(--font-sans);
+  --border-wood-subtle: 1px solid rgba(35, 31, 29, 0.12);
+  --shadow-atelier: 0 10px 28px rgba(35, 31, 29, 0.06);
+
+  --space-1: 0.5rem;
+  --space-2: 1rem;
+  --space-3: 1.5rem;
+  --space-4: 2.5rem;
+  --space-5: 4rem;
+  --space-6: 6.5rem;
+
+  --pad-inline: clamp(1.15rem, 4vw, 3.25rem);
+  --max: 72rem;
+  --header-h: 4.15rem;
+  --radius: 2px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+h1,
+h2 {
+  font-family: var(--font-editorial);
+  letter-spacing: -0.02em;
+}
