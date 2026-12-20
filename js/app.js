@@ -59,13 +59,28 @@ function fillFinishes(finishes) {
   host.after(note);
 }
 
+function scrollDesignerIntoView() {
+  if (window.matchMedia("(max-width: 960px)").matches) {
+    const status = document.querySelector("[data-step-status]");
+    const header = document.querySelector(".site-header");
+    const viewer = document.querySelector(".viewer-panel");
+    if (status) {
+      const offset = (header?.getBoundingClientRect().height || 0) + (viewer?.getBoundingClientRect().height || 0) + 12;
+      const top = status.getBoundingClientRect().top + window.scrollY - offset;
+      window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      return;
+    }
+  }
+  document.getElementById("disenador")?.scrollIntoView({ behavior: "smooth" });
+}
+
 function bindCaseStudies(config) {
   document.querySelectorAll("#soluciones-taller [data-case]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const preset = (config.workshopPresets || []).find((item) => item.id === btn.getAttribute("data-case"));
       if (!preset) return;
       window.dispatchEvent(new CustomEvent("crealo:load-preset", { detail: preset }));
-      document.getElementById("disenador")?.scrollIntoView({ behavior: "smooth" });
+      scrollDesignerIntoView();
     });
   });
 }
@@ -104,7 +119,7 @@ function fillPresets(presets) {
     btn.title = preset.subtitle || preset.title;
     btn.addEventListener("click", () => {
       window.dispatchEvent(new CustomEvent("crealo:load-preset", { detail: preset }));
-      document.getElementById("disenador")?.scrollIntoView({ behavior: "smooth" });
+      scrollDesignerIntoView();
     });
     bar.append(btn);
   });

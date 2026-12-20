@@ -315,17 +315,20 @@ function ensureExtraFields(form, config) {
     guide.className = "measure-guide-box";
     guide.innerHTML = `
       <summary>Guía rápida de taller: cómo medir sin errores frecuentes (30 s)</summary>
-      <svg viewBox="0 0 360 115" role="img" aria-label="Hueco entre paredes con rodapié y tres llamadas de medición">
-        <rect x="28" y="10" width="304" height="78" fill="none" stroke="#231F1D" stroke-width="2"/>
-        <rect x="28" y="78" width="304" height="10" fill="#F2ECE1" stroke="#9A5B25" stroke-width="1.5"/>
-        <line x1="40" y1="22" x2="320" y2="22" stroke="#3D5A45" stroke-width="1.5"/>
-        <circle cx="52" cy="22" r="9" fill="#9A5B25"/>
-        <text x="52" y="26" text-anchor="middle" font-size="10" fill="#FAF7F2">1</text>
-        <circle cx="180" cy="48" r="9" fill="#3D5A45"/>
-        <text x="180" y="52" text-anchor="middle" font-size="10" fill="#FAF7F2">2</text>
-        <circle cx="300" cy="70" r="9" fill="#231F1D"/>
-        <text x="300" y="74" text-anchor="middle" font-size="10" fill="#FAF7F2">3</text>
-        <text x="180" y="108" text-anchor="middle" font-size="10" fill="#231F1D">Rodapié</text>
+      <svg viewBox="0 0 360 128" role="img" aria-label="Hueco entre paredes con rodapié y tres llamadas de medición">
+        <rect x="28" y="14" width="248" height="82" fill="none" stroke="#231F1D" stroke-width="2"/>
+        <rect x="28" y="86" width="248" height="10" fill="#F2ECE1" stroke="#9A5B25" stroke-width="1.5"/>
+        <line x1="40" y1="76" x2="264" y2="76" stroke="#3D5A45" stroke-width="1.5"/>
+        <circle cx="52" cy="76" r="9" fill="#9A5B25"/>
+        <text x="52" y="80" text-anchor="middle" font-size="10" fill="#FAF7F2">1</text>
+        <line x1="40" y1="28" x2="232" y2="28" stroke="#9A5B25" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <circle cx="78" cy="28" r="9" fill="#3D5A45"/>
+        <text x="78" y="32" text-anchor="middle" font-size="10" fill="#FAF7F2">2</text>
+        <rect x="292" y="46" width="36" height="28" rx="2" fill="none" stroke="#231F1D" stroke-width="1.6"/>
+        <path d="M298 52 V68 M306 52 V68 M314 52 V68 M322 52 V68" stroke="#231F1D" stroke-width="1.2"/>
+        <circle cx="318" cy="38" r="9" fill="#231F1D"/>
+        <text x="318" y="42" text-anchor="middle" font-size="10" fill="#FAF7F2">3</text>
+        <text x="152" y="118" text-anchor="middle" font-size="10" fill="#231F1D">Rodapié</text>
       </svg>
       <ol>
         <li>Mide el ancho de pared a pared por encima del rodapié (el cajeado o regleta inferior lo resolvemos en taller).</li>
@@ -426,7 +429,11 @@ function ensureExtraFields(form, config) {
     box.className = "hole-photo-box";
     box.innerHTML = `
       <label for="hole-photo-input">Foto del hueco (solo en este navegador)</label>
-      <input type="file" accept="image/*" id="hole-photo-input" />
+      <div class="file-picker">
+        <input class="file-picker__input" type="file" accept="image/*" id="hole-photo-input" />
+        <label class="btn btn--ghost btn--compact" for="hole-photo-input">Elegir archivo</label>
+        <span class="file-picker__name" data-file-name>Ningún archivo elegido</span>
+      </div>
       <p class="hole-photo-box__hint">La foto no se sube. Si puedes, hazla vertical de suelo a techo, con el rodapié a la vista.</p>
       <div data-hole-photo-preview hidden></div>`;
     (form.querySelector('[data-step="5"]') || step4).append(box);
@@ -761,6 +768,16 @@ export function initConfigurator(config) {
     draftBanner.classList.remove("hidden");
   }
 
+  let stepReady = false;
+  let pendingStepScroll = false;
+  function revealStepStatus() {
+    if (!window.matchMedia("(max-width: 960px)").matches) return;
+    const header = document.querySelector(".site-header");
+    const viewer = document.querySelector(".viewer-panel");
+    const offset = (header?.getBoundingClientRect().height || 0) + (viewer?.getBoundingClientRect().height || 0) + 12;
+    const top = (statusHost?.getBoundingClientRect().top || 0) + window.scrollY - offset;
+    window.scrollTo(0, Math.max(0, top));
+  }
   function showStep(next) {
     step = Math.min(5, Math.max(1, next));
     form.querySelectorAll("[data-step]").forEach((panel) => {
@@ -775,6 +792,8 @@ export function initConfigurator(config) {
     form.querySelector("[data-prev]").disabled = step === 1;
     form.querySelector("[data-next]").textContent = step === 5 ? "Revisar croquis" : "Siguiente";
     if (statusHost) statusHost.textContent = STEP_COPY[step - 1];
+    if (stepReady) pendingStepScroll = true;
+    stepReady = true;
   }
 
   function refresh() {
@@ -812,6 +831,10 @@ export function initConfigurator(config) {
     if (sendBtn) sendBtn.disabled = !result.ok;
     if (pngBtn) pngBtn.disabled = !result.ok;
     if (csvBtn) csvBtn.disabled = !result.ok;
+    if (pendingStepScroll) {
+      pendingStepScroll = false;
+      revealStepStatus();
+    }
     return { state, result };
   }
 
@@ -958,6 +981,8 @@ export function initConfigurator(config) {
   form.querySelector("#hole-photo-input")?.addEventListener("change", async (event) => {
     const file = event.target.files?.[0];
     const hint = form.querySelector(".hole-photo-box__hint");
+    const fileName = form.querySelector("[data-file-name]");
+    if (fileName) fileName.textContent = file?.name || "Ningún archivo elegido";
     if (!file) return;
     try {
       const originalWidth = await resizeHolePhoto(file);
@@ -978,6 +1003,8 @@ export function initConfigurator(config) {
     window.__crealoHolePhoto = null;
     const input = form.querySelector("#hole-photo-input");
     if (input) input.value = "";
+    const fileName = form.querySelector("[data-file-name]");
+    if (fileName) fileName.textContent = "Ningún archivo elegido";
     renderPhotoPreview(form);
   });
 
@@ -1008,7 +1035,15 @@ export function initConfigurator(config) {
       if (input) input.checked = true;
       showStep(1);
       refresh();
-      document.getElementById("disenador")?.scrollIntoView({ behavior: "smooth" });
+      if (window.matchMedia("(max-width: 960px)").matches) {
+        const header = document.querySelector(".site-header");
+        const viewer = document.querySelector(".viewer-panel");
+        const offset = (header?.getBoundingClientRect().height || 0) + (viewer?.getBoundingClientRect().height || 0) + 12;
+        const top = (statusHost?.getBoundingClientRect().top || 0) + window.scrollY - offset;
+        window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      } else {
+        document.getElementById("disenador")?.scrollIntoView({ behavior: "smooth" });
+      }
     });
   });
 

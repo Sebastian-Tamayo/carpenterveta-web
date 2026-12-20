@@ -217,6 +217,14 @@ function syncObraFields(form) {
   form.querySelector("[data-obra-reel]").hidden = tipo !== "reel";
 }
 
+function syncFilePickerNames(form) {
+  form?.querySelectorAll(".file-picker").forEach((picker) => {
+    const input = picker.querySelector('input[type="file"]');
+    const name = picker.querySelector("[data-file-name]");
+    if (name) name.textContent = input?.files?.[0]?.name || "Ningún archivo elegido";
+  });
+}
+
 async function compressAndUpload(file, title, crop43) {
   const blob = crop43 ? await cropCoverWebp(file, 1200, 900, 0.8) : await canvasToWebpBlob(file, 1400, 0.8);
   if (!blob) throw new Error("No se pudo comprimir la foto.");
@@ -346,8 +354,14 @@ async function boot() {
   if (obraForm) {
     syncObraFields(obraForm);
     ensureCropCheckbox(obraForm);
-    obraForm.antes?.addEventListener("change", () => previewCropWeight(obraForm));
-    obraForm.despues?.addEventListener("change", () => previewCropWeight(obraForm));
+    obraForm.antes?.addEventListener("change", () => {
+      syncFilePickerNames(obraForm);
+      previewCropWeight(obraForm);
+    });
+    obraForm.despues?.addEventListener("change", () => {
+      syncFilePickerNames(obraForm);
+      previewCropWeight(obraForm);
+    });
     obraForm.querySelector("[data-crop-43]")?.addEventListener("change", () => previewCropWeight(obraForm));
   }
   obraForm?.addEventListener("submit", async (event) => {
@@ -390,6 +404,7 @@ async function boot() {
       const cropBox = obraForm.querySelector("[data-crop-43]");
       if (cropBox) cropBox.checked = true;
       syncObraFields(obraForm);
+      syncFilePickerNames(obraForm);
       await renderObras();
     } catch (error) {
       if (status) status.textContent = error.message || "No se pudo publicar.";

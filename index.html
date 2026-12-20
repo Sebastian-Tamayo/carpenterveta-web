@@ -389,7 +389,11 @@
               <div data-step="5" hidden>
                 <div class="hole-photo-box">
                   <label for="hole-photo-input">Foto del hueco (solo en este navegador)</label>
-                  <input type="file" accept="image/*" id="hole-photo-input" />
+                  <div class="file-picker">
+                    <input class="file-picker__input" type="file" accept="image/*" id="hole-photo-input" />
+                    <label class="btn btn--ghost btn--compact" for="hole-photo-input">Elegir archivo</label>
+                    <span class="file-picker__name" data-file-name>Ningún archivo elegido</span>
+                  </div>
                   <p class="hole-photo-box__hint">La foto no se sube. Si puedes, hazla vertical de suelo a techo, con el rodapié a la vista.</p>
                   <div data-hole-photo-preview hidden></div>
                 </div>

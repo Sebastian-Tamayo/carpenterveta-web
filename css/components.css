@@ -456,6 +456,27 @@
   font: inherit;
 }
 
+.file-picker {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.file-picker__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+
+.file-picker__name {
+  color: #5c534c;
+  font-size: 0.92rem;
+}
+
 .hole-photo-box__hint {
   margin: 0.45rem 0 0;
   color: #9a5b25;

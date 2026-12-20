@@ -339,10 +339,14 @@ h3 {
     grid-template-columns: 1fr;
   }
 
+  html {
+    scroll-padding-top: calc(var(--header-h) + 42vh + 0.9rem);
+  }
+
   .config-layout .viewer-panel {
     order: -1;
     position: sticky;
-    top: 0.5rem;
+    top: calc(var(--header-h) + 0.35rem);
     z-index: 18;
     background: #faf7f2;
     border: 1px solid rgba(35, 31, 29, 0.12);
@@ -374,10 +378,12 @@ h3 {
   .config-panel textarea,
   .config-panel button,
   .config-panel summary,
+  .config-steps,
+  .step-status,
   .measure-guide-box,
   .lead-fields,
   .viewer-actions {
-    scroll-margin-top: 44vh;
+    scroll-margin-top: calc(var(--header-h) + 46vh + 1rem);
   }
 }
 

@@ -118,11 +118,19 @@
             </div>
             <div class="field" data-obra-before>
               <label for="obra-antes">Foto antes o foto de galería</label>
-              <input id="obra-antes" name="antes" type="file" accept="image/*" />
+              <div class="file-picker">
+                <input class="file-picker__input" id="obra-antes" name="antes" type="file" accept="image/*" />
+                <label class="btn btn--ghost btn--compact" for="obra-antes">Elegir archivo</label>
+                <span class="file-picker__name" data-file-name>Ningún archivo elegido</span>
+              </div>
             </div>
             <div class="field" data-obra-after>
               <label for="obra-despues">Foto después</label>
-              <input id="obra-despues" name="despues" type="file" accept="image/*" />
+              <div class="file-picker">
+                <input class="file-picker__input" id="obra-despues" name="despues" type="file" accept="image/*" />
+                <label class="btn btn--ghost btn--compact" for="obra-despues">Elegir archivo</label>
+                <span class="file-picker__name" data-file-name>Ningún archivo elegido</span>
+              </div>
             </div>
             <div class="field" data-obra-reel hidden>
               <label for="obra-reel">URL del reel</label>
