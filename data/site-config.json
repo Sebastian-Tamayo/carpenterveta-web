@@ -33,6 +33,9 @@
     "Mesas macizas y escritorios a medida",
     "Aparadores, recibidores y cabeceros"
   ],
+  "categoryNotes": {
+    "Aparadores, recibidores y cabeceros": "Cabeceros y dormitorios a medida"
+  },
   "woodFinishes": [
     { "id": "roble-natural", "name": "Roble Natural", "hex": "#C89D6C", "surfaceType": "wood", "touchNote": "Veta natural de poro sedoso" },
     { "id": "nogal-tostado", "name": "Nogal Americano", "hex": "#6E472B", "surfaceType": "wood", "touchNote": "Veta profunda nogal tostado" },
@@ -116,5 +119,6 @@
     }
   ],
   "portfolioBeforeAfter": [],
-  "legalDisclaimerPlano": "Croquis 2D preliminar orientativo configurado por el cliente — Sujeto a comprobación de niveles, escuadras y medición final por el taller de Créalo."
+  "portfolioGallery": [],
+  "legalDisclaimerPlano": "Croquis técnico 2D orientativo generado en Créalo — Sujeto a verificación de escuadras, desplomes y medición oficial de taller."
 }

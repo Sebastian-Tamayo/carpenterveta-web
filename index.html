@@ -118,7 +118,7 @@
           <span class="section__eyebrow">Catálogo</span>
           <h2 class="section__title" id="muebles-title">Elige el tipo de mueble.</h2>
           <p class="section__lead">
-            Seis líneas de trabajo en madera. Pulsa una para llevarla al diseñador.
+            Seis líneas de trabajo en madera, incluidos cabeceros y dormitorios a medida. Pulsa una para llevarla al diseñador.
           </p>
           <div class="grid-cards" data-categories></div>
         </div>
@@ -168,6 +168,15 @@
         </div>
       </section>
 
+      <section class="section" id="portfolio-gallery-section" hidden aria-labelledby="gallery-title">
+        <div class="wrap">
+          <span class="section__eyebrow">Taller</span>
+          <h2 class="section__title" id="gallery-title">Piezas salidas del taller</h2>
+          <div id="gallery-filters" class="gallery-filters"></div>
+          <div id="gallery-grid" class="gallery-grid"></div>
+        </div>
+      </section>
+
       <section class="section hidden" id="antes-despues" data-before-after-section aria-labelledby="ba-title">
         <div class="wrap">
           <span class="section__eyebrow">Obra</span>
@@ -195,7 +204,7 @@
           <span class="section__eyebrow">Diseñador 2D</span>
           <h2 class="section__title" id="disenador-title">Configura el mueble y revisa el croquis.</h2>
           <p class="section__lead">
-            Cuatro pasos. Los avisos de taller son orientativos. El borrador se guarda en este navegador.
+            Cinco pasos. Los avisos de taller son orientativos. El borrador se guarda en este navegador.
           </p>
           <div class="draft-banner hidden" data-draft-banner>
             <p>Hay un borrador guardado en este navegador.</p>
@@ -210,9 +219,10 @@
                 <li class="is-active" aria-current="step">1. Tipología</li>
                 <li>2. Medidas</li>
                 <li>3. Interior</li>
-                <li>4. Taller</li>
+                <li>4. Validación</li>
+                <li>5. Entrega</li>
               </ol>
-              <p class="step-status" data-step-status aria-live="polite">Paso 1 de 4: tipología y encaje.</p>
+              <p class="step-status" data-step-status aria-live="polite">Paso 1 de 5: tipología e instalación.</p>
 
               <div data-step="1">
                 <fieldset class="choice">
@@ -222,9 +232,17 @@
                 <fieldset class="choice">
                   <legend>Encaje</legend>
                   <div class="choice__list">
-                    <label><input type="radio" name="fit" value="empotrado" checked /> Empotrado entre paredes</label>
+                    <label><input type="radio" name="fit" value="empotrado" checked /> Empotrado pared a pared</label>
                     <label><input type="radio" name="fit" value="exento" /> Exento</label>
-                    <label><input type="radio" name="fit" value="bajo-escalera" /> Bajo escalera o esquina</label>
+                    <label><input type="radio" name="fit" value="bajo-escalera" /> Esquina / hueco especial</label>
+                  </div>
+                </fieldset>
+                <fieldset class="choice" data-regleta-field>
+                  <legend>Regleta lateral</legend>
+                  <div class="choice__list">
+                    <label><input type="radio" name="regletaSideCm" value="2" /> 2,0 cm</label>
+                    <label><input type="radio" name="regletaSideCm" value="2.5" checked /> 2,5 cm</label>
+                    <label><input type="radio" name="regletaSideCm" value="3" /> 3,0 cm</label>
                   </div>
                 </fieldset>
               </div>
@@ -239,6 +257,10 @@
                   </ul>
                 </div>
                 <div class="templates" data-templates></div>
+                <div class="unit-toggle" role="group" aria-label="Unidad de medida">
+                  <button type="button" data-unit="cm" class="is-active" aria-pressed="true">cm</button>
+                  <button type="button" data-unit="mm" aria-pressed="false">mm</button>
+                </div>
                 <div class="dims">
                   <div class="field">
                     <label for="width">Ancho (cm)</label>
@@ -292,6 +314,14 @@
                     <label><input type="radio" name="doors" value="abatibles" checked /> Abatibles</label>
                     <label><input type="radio" name="doors" value="correderas" /> Correderas</label>
                     <label><input type="radio" name="doors" value="abierto" /> Abierto</label>
+                    <label><input type="radio" name="doors" value="mixto" /> Mixto (puertas bajas + estantes abiertos)</label>
+                  </div>
+                </fieldset>
+                <fieldset class="choice" data-cajones-tipo hidden>
+                  <legend>Cajones</legend>
+                  <div class="choice__list">
+                    <label><input type="radio" name="cajonesTipo" value="interiores" checked /> Interiores ocultos tras puerta</label>
+                    <label><input type="radio" name="cajonesTipo" value="vistos" /> Vistos exteriores en frente</label>
                   </div>
                 </fieldset>
                 <div class="field">
@@ -302,15 +332,30 @@
 
               <div data-step="4" hidden>
                 <div data-validation aria-live="polite"></div>
+                <div class="autofix-list" data-autofix-list></div>
                 <div class="scope-note">
                   <p><strong>Qué es.</strong> Una ficha preliminar con medidas aproximadas, interior y acabado.</p>
                   <p><strong>Qué no es.</strong> No es presupuesto, ni plano de fabricación, ni un pedido cobrado en la web.</p>
                 </div>
                 <p class="disclaimer" data-disclaimer></p>
+              </div>
+
+              <div data-step="5" hidden>
+                <div class="hole-photo-box">
+                  <label for="hole-photo-input">Foto del hueco (solo en este navegador)</label>
+                  <input type="file" accept="image/*" id="hole-photo-input" />
+                  <p class="hole-photo-box__hint">La foto no se sube. Si puedes, hazla vertical de suelo a techo, con el rodapié a la vista.</p>
+                  <div data-hole-photo-preview hidden></div>
+                </div>
                 <label class="check">
                   <input type="checkbox" name="includePrompt" checked />
-                  Incluir bloque PROMPT IA en el mensaje
+                  En tu espacio — incluir bloque PROMPT IA en el mensaje
                 </label>
+                <p class="disclaimer">Si pides la simulación, adjunta la foto original del hueco al abrirse WhatsApp.</p>
+                <div class="viewer-actions" data-step-delivery>
+                  <button class="btn btn--ghost" type="button" data-export-png>Descargar PNG</button>
+                  <button class="btn" type="button" data-send-whatsapp>Enviar ficha por WhatsApp</button>
+                </div>
               </div>
 
               <div class="btn-group" style="margin-top: 1rem">
@@ -323,10 +368,6 @@
               <h3>Alzado y planta</h3>
               <p class="config-summary" data-config-summary>Completa las medidas para ver el resumen de la ficha.</p>
               <div data-svg-host></div>
-              <div class="viewer-actions">
-                <button class="btn btn--ghost" type="button" data-export-png>Descargar PNG</button>
-                <button class="btn" type="button" data-send-whatsapp>Enviar ficha por WhatsApp</button>
-              </div>
               <p class="send-status" data-send-status aria-live="polite"></p>
               <p class="disclaimer" data-disclaimer></p>
             </aside>

@@ -1,16 +1,40 @@
-function toEmbedUrl(url) {
-  const clean = String(url || "").replace(/\/$/, "");
-  if (clean.endsWith("/embed")) return clean;
-  return `${clean}/embed`;
+function parseSocialUrl(url) {
+  const raw = String(url || "").trim();
+  if (!raw.startsWith("http")) return null;
+
+  const instagram = raw.match(/instagram\.com\/(p|reel)\/([^/?#]+)/i);
+  if (instagram) {
+    const kind = instagram[1].toLowerCase();
+    const code = instagram[2];
+    return {
+      network: "instagram",
+      badge: "Taller en Instagram",
+      embedUrl: `https://www.instagram.com/${kind}/${code}/embed`,
+      originalUrl: raw,
+    };
+  }
+
+  const tiktok = raw.match(/tiktok\.com\/@[^/]+\/video\/(\d+)/i);
+  if (tiktok) {
+    return {
+      network: "tiktok",
+      badge: "Taller en TikTok",
+      embedUrl: `https://www.tiktok.com/embed/v2/${tiktok[1]}?lang=es-ES`,
+      originalUrl: raw,
+    };
+  }
+
+  return null;
 }
 
-function mountEmbed(card, url) {
+function mountEmbed(card, parsed) {
   if (card.dataset.mounted === "true") return;
   const iframe = document.createElement("iframe");
-  iframe.src = toEmbedUrl(url);
+  iframe.src = parsed.embedUrl;
   iframe.loading = "lazy";
   iframe.setAttribute("scrolling", "no");
-  iframe.title = "Trabajo de carpintería Créalo en Instagram";
+  iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+  iframe.title = parsed.badge;
   iframe.setAttribute("allowfullscreen", "");
   iframe.setAttribute("allow", "autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share");
   iframe.style.width = "100%";
@@ -25,8 +49,8 @@ export function initInstaEmbeds(reels) {
   const host = document.querySelector("[data-reels]");
   if (!section || !host) return;
 
-  const urls = (reels || []).filter((url) => typeof url === "string" && url.startsWith("http"));
-  if (urls.length === 0) {
+  const parsed = (reels || []).map(parseSocialUrl).filter(Boolean);
+  if (parsed.length === 0) {
     section.classList.add("hidden");
     host.replaceChildren();
     return;
@@ -35,34 +59,24 @@ export function initInstaEmbeds(reels) {
   section.classList.remove("hidden");
   host.replaceChildren();
 
-  const observer = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          mountEmbed(entry.target, entry.target.dataset.embedUrl);
-          observer.unobserve(entry.target);
-        }
-      });
-    },
-    { rootMargin: "120px" }
-  );
-
-  urls.forEach((url) => {
+  parsed.forEach((item) => {
     const wrap = document.createElement("article");
     wrap.className = "reel-card";
+    const badge = document.createElement("p");
+    badge.className = "reel-badge";
+    badge.textContent = item.badge;
     const card = document.createElement("button");
     card.type = "button";
     card.className = "reel";
-    card.dataset.embedUrl = url;
-    card.textContent = "Ver publicación";
-    card.addEventListener("click", () => mountEmbed(card, url));
+    card.dataset.embedUrl = item.originalUrl;
+    card.textContent = "Ver vídeo de taller";
+    card.addEventListener("click", () => mountEmbed(card, item));
     const link = document.createElement("a");
-    link.href = url;
+    link.href = item.originalUrl;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    link.textContent = url;
-    wrap.append(card, link);
+    link.textContent = item.network === "tiktok" ? "Abrir en TikTok" : "Abrir en Instagram";
+    wrap.append(badge, card, link);
     host.append(wrap);
-    observer.observe(card);
   });
 }

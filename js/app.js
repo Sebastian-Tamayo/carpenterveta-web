@@ -20,14 +20,15 @@ function applyPalette(palette) {
   if (palette.accentTech) root.style.setProperty("--accent-tech", palette.accentTech);
 }
 
-function fillCategories(categories) {
+function fillCategories(categories, notes = {}) {
   const host = document.querySelector("[data-categories]");
   if (!host) return;
   host.replaceChildren();
   (categories || []).forEach((name) => {
     const card = document.createElement("article");
     card.className = "card";
-    card.innerHTML = `<h3>${name}</h3><p>Carpintería a medida en madera.</p>`;
+    const note = notes[name] || "Carpintería a medida en madera.";
+    card.innerHTML = `<h3>${name}</h3><p>${note}</p>`;
     const btn = document.createElement("button");
     btn.className = "btn btn--ghost";
     btn.type = "button";
@@ -141,6 +142,66 @@ function bindLighting() {
   });
 }
 
+function fillGallery(items) {
+  const section = document.querySelector("#portfolio-gallery-section");
+  const filters = document.querySelector("#gallery-filters");
+  const grid = document.querySelector("#gallery-grid");
+  if (!section || !filters || !grid) return;
+
+  const list = Array.isArray(items) ? items.filter((item) => item && item.src) : [];
+  if (list.length === 0) {
+    section.hidden = true;
+    filters.replaceChildren();
+    grid.replaceChildren();
+    return;
+  }
+
+  section.hidden = false;
+  const categories = ["Todos", ...new Set(list.map((item) => item.category).filter(Boolean))];
+  let active = "Todos";
+
+  const renderCards = () => {
+    grid.replaceChildren();
+    list
+      .filter((item) => active === "Todos" || item.category === active)
+      .forEach((item) => {
+        const card = document.createElement("article");
+        card.className = "gallery-card";
+        const img = document.createElement("img");
+        img.src = item.src;
+        img.alt = item.alt || item.title || "Pieza de taller";
+        img.loading = "lazy";
+        img.decoding = "async";
+        img.width = 640;
+        img.height = 480;
+        const title = document.createElement("h3");
+        title.textContent = item.title || "Pieza de taller";
+        const meta = document.createElement("p");
+        meta.textContent = [item.finish, item.dimensions].filter(Boolean).join(" · ");
+        card.append(img, title, meta);
+        grid.append(card);
+      });
+  };
+
+  filters.replaceChildren();
+  categories.forEach((category) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "gallery-filters__btn";
+    btn.textContent = category;
+    btn.setAttribute("aria-pressed", String(category === active));
+    btn.addEventListener("click", () => {
+      active = category;
+      filters.querySelectorAll("button").forEach((node) => {
+        node.setAttribute("aria-pressed", String(node.textContent === active));
+      });
+      renderCards();
+    });
+    filters.append(btn);
+  });
+  renderCards();
+}
+
 function fillExpress(config) {
   const form = document.querySelector("[data-express-form]");
   if (!form) return;
@@ -206,11 +267,12 @@ async function main() {
   const config = await loadConfig();
   applyPalette(config.brand?.palette);
   bindContacts(config);
-  fillCategories(config.categories);
+  fillCategories(config.categories, config.categoryNotes);
   fillFinishes(config.woodFinishes);
   bindLighting();
   fillExpress(config);
   fillPresets(config.workshopPresets);
+  fillGallery(config.portfolioGallery);
   initBeforeAfter(config.portfolioBeforeAfter);
   initInstaEmbeds(config.socials?.featuredReels);
   const configurator = initConfigurator(config);

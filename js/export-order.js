@@ -36,13 +36,41 @@ function tiradorLabel(id) {
   return "sin tirador";
 }
 
+function frenteLabel(doors) {
+  if (doors === "correderas") return "Corredera";
+  if (doors === "abierto") return "Abierto";
+  if (doors === "mixto") return "Mixto";
+  return "Abatible";
+}
+
+function cajonesLabel(state) {
+  if (!(Number(state.drawers) > 0)) return "";
+  return state.cajonesTipo === "vistos" ? "Vistos exteriores" : "Interiores ocultos";
+}
+
+function regletaLabel(state) {
+  const metrics = calculateCabinetMetrics(state);
+  if (!metrics.regletasCm) return "";
+  return `2 × ${metrics.regletaPorLadoCm} cm`;
+}
+
+function medidasLabel(state) {
+  const unit = state.unidadMedida === "mm" ? "mm" : "cm";
+  const fmt = (value) => (unit === "mm" ? Math.round(Number(value) * 10) : value);
+  const alto = state.techoInclinado && state.altoMenor ? `${fmt(state.height)}/${fmt(state.altoMenor)}` : fmt(state.height);
+  return {
+    unit,
+    text: `${fmt(state.width)} × ${alto} × ${fmt(state.depth)}`,
+  };
+}
+
 export function buildOrderMessage(state, config, includePrompt) {
   const obstacles = (state.obstacles || []).join(", ") || "ninguno indicado";
   const despiece = state.despiece || computeDespiece(state);
-  const medidas =
-    state.techoInclinado && state.altoMenor
-      ? `${state.width} × ${state.height}/${state.altoMenor} × ${state.depth}`
-      : `${state.width} × ${state.height} × ${state.depth}`;
+  const medidasInfo = medidasLabel(state);
+  const medidas = medidasInfo.text;
+  const cajones = cajonesLabel(state);
+  const regleta = regletaLabel(state);
   const acabado = state.bicolor
     ? `${state.finishName || state.finish} · interior ${state.acabadoInteriorName || state.acabadoInterior}`
     : state.finishName || state.finish;
@@ -51,11 +79,13 @@ export function buildOrderMessage(state, config, includePrompt) {
     "",
     `Tipología: ${state.category}`,
     `Encaje: ${state.fit}`,
-    `Medidas (cm): ${medidas}`,
+    `Medidas (${medidasInfo.unit}): ${medidas}`,
     despiece.line,
     `Obstáculos: ${obstacles}`,
     `Cuerpos: ${state.bodies} · Baldas: ${state.shelves} · Cajones: ${state.drawers} · Barras: ${state.rods}`,
-    `Puertas: ${state.doors}`,
+    `Frente: ${frenteLabel(state.doors)}`,
+    cajones ? `Cajones: ${cajones}` : "",
+    regleta ? `Regleta lateral: ${regleta}` : "",
     `Acabado: ${acabado}`,
     `Tirador: ${tiradorLabel(state.tirador)}`,
     hardwareLine(state),
@@ -71,7 +101,7 @@ export function buildOrderMessage(state, config, includePrompt) {
     lines.push(
       "",
       "--- PROMPT IA (EBANISTERÍA) ---",
-      `Recreación fotorrealista del mueble sobre la foto real del hueco, respetando perspectiva, luz, suelo y paredes. ${state.category}, encaje ${state.fit}, medidas ${medidas} cm, ${despiece.line}. Acabado exterior ${state.finishName || state.finish}${state.bicolor ? `, interior ${state.acabadoInteriorName || state.acabadoInterior}` : ""}. Tirador: ${tiradorLabel(state.tirador)}. Puertas ${state.doors}. Croquis orientativo, no plano de fabricación.`
+      `Recreación fotorrealista del mueble sobre la foto real del hueco, respetando perspectiva, luz, suelo y paredes. ${state.category}, encaje ${state.fit}, medidas ${medidas} ${medidasInfo.unit}, ${despiece.line}. Acabado exterior ${state.finishName || state.finish}${state.bicolor ? `, interior ${state.acabadoInteriorName || state.acabadoInterior}` : ""}. Tirador: ${tiradorLabel(state.tirador)}. Frente ${frenteLabel(state.doors)}${state.doors === "mixto" ? ": zona baja cerrada y estantería superior abierta" : ""}${state.cajonesTipo === "vistos" && Number(state.drawers) > 0 ? ". Cajonera exterior vista" : ""}. Croquis orientativo, no plano de fabricación.`
     );
   }
 
@@ -155,6 +185,9 @@ export async function exportSvgPng(svgMarkup, filename = "crealo-ficha-taller.pn
     metrics ? `Luz útil: ${metrics.luzUtilCuerpoCm} cm · tablero ${metrics.espesorMm} mm` : "",
     state ? `Acabado exterior: ${state.finishName || state.finish || ""}` : "",
     state ? `Acabado interior: ${state.acabadoInteriorName || state.finishName || ""}` : "",
+    state ? `Frente: ${frenteLabel(state.doors)}` : "",
+    state && cajonesLabel(state) ? `Cajones: ${cajonesLabel(state)}` : "",
+    state && regletaLabel(state) ? `Regleta lateral: ${regletaLabel(state)}` : "",
     state ? `Tirador: ${tiradorLabel(state.tirador)}` : "",
     state ? hardwareLine(state) : "",
     state ? `Acceso: ${state.accesoMontaje || "estandar"}` : "",
@@ -215,7 +248,12 @@ export function buildCutlistCsv(state) {
   const rows = (specs.cutlistRows || []).map((row) =>
     [row.pieza, row.cantidad, row.largoCm, row.anchoCm, row.espesorMm, row.notas].map(csvCell).join(";")
   );
-  return `\uFEFF${[header.join(";"), ...rows].join("\n")}\n`;
+  const extra = [
+    ["Frente", frenteLabel(state.doors), "", "", "", ""].map(csvCell).join(";"),
+  ];
+  if (cajonesLabel(state)) extra.push(["Cajones", cajonesLabel(state), "", "", "", ""].map(csvCell).join(";"));
+  if (regletaLabel(state)) extra.push(["Regleta lateral", regletaLabel(state), "", "", "", ""].map(csvCell).join(";"));
+  return `\uFEFF${[header.join(";"), ...rows, ...extra].join("\n")}\n`;
 }
 
 function downloadCsv(state) {

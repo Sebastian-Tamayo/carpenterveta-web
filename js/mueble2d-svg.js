@@ -14,6 +14,12 @@ function num(value, fallback = 0) {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function fmtDim(valCm, unit) {
+  const value = Number(valCm) || 0;
+  if (unit === "mm") return `${Math.round(value * 10)} mm`;
+  return `${Number(value.toFixed(1))} cm`;
+}
+
 function wrapDisclaimer(text, maxChars = 52) {
   const words = String(text || "").split(/\s+/).filter(Boolean);
   const lines = [];
@@ -56,7 +62,7 @@ function hangerMarks(cx, cy) {
     .join("");
 }
 
-function humanSilhouette(x, floorY, scale) {
+function humanSilhouette(x, floorY, scale, unit) {
   const h = 170 * scale;
   const head = 11 * scale;
   const top = floorY - h;
@@ -67,7 +73,7 @@ function humanSilhouette(x, floorY, scale) {
       <path d="M${x - 12 * scale} ${top + h * 0.42} h${24 * scale}" />
     </g>
     <line x1="${x + 16}" y1="${top}" x2="${x + 16}" y2="${floorY}" stroke="#3D5A45" stroke-width="1"/>
-    <text x="${x + 20}" y="${(top + floorY) / 2}" font-size="10" fill="#3D5A45">170 cm</text>
+    <text x="${x + 20}" y="${(top + floorY) / 2}" font-size="10" fill="#3D5A45">${fmtDim(170, unit)}</text>
   `;
 }
 
@@ -98,15 +104,17 @@ export function renderFurnitureSvg(state, disclaimer) {
   const drawers = Math.max(0, num(state.drawers, 0));
   const rods = Math.max(0, num(state.rods ?? state.rails, 0));
   const doors = state.doors || "abatibles";
+  const unit = state.unidadMedida === "mm" ? "mm" : "cm";
   const fill = state.finishHex || "#C89D6C";
   const fit = state.fit || "empotrado";
   const obstacles = state.obstacles || [];
   const metrics = calculateCabinetMetrics({ ...state, bodies });
   const thicknessMm = metrics.espesorMm;
   const thicknessCm = metrics.espesorCm;
-  const leaves = doorLeafCount({ ...state, bodies });
+  const leaves = Math.max(1, doorLeafCount({ ...state, bodies }));
   const leafCm = width / leaves;
-  const mode = doors === "abierto" ? "interior" : viewer.mode;
+  const frontsOpen = doors === "abatibles" || doors === "correderas" || doors === "mixto";
+  const mode = frontsOpen ? viewer.mode : "interior";
   const showScale = viewer.showScale;
   const showGuides = viewer.showGuides && mode === "interior";
   const specs = calculateWorkshopSpecs({ ...state, bodies });
@@ -128,7 +136,8 @@ export function renderFurnitureSvg(state, disclaimer) {
   const t = Math.max(1.2, thicknessCm * scale);
   const plinth = 7 * scale;
   const joint = Math.max(0.8, 0.3 * scale);
-  const filler = 2.5 * scale;
+  const fillerCm = fit === "empotrado" ? metrics.regletaPorLadoCm || 2.5 : 0;
+  const filler = Math.max(fit === "empotrado" ? 1.2 : 0, fillerCm * scale);
   const usefulY = floorY + 16;
   const widthDimY = floorY + 36;
   const planTitleY = widthDimY + 28;
@@ -140,8 +149,7 @@ export function renderFurnitureSvg(state, disclaimer) {
     carcass = `
       <rect x="${x - filler}" y="${y}" width="${filler}" height="${boxH}" fill="url(#ajuste-hatch)" stroke="#9A5B25" stroke-opacity="0.45"/>
       <rect x="${x + boxW}" y="${y}" width="${filler}" height="${boxH}" fill="url(#ajuste-hatch)" stroke="#9A5B25" stroke-opacity="0.45"/>
-      <text x="${x - filler / 2}" y="${y - 6}" text-anchor="middle" font-size="8" fill="#9A5B25">ajuste</text>
-      <text x="${x + boxW + filler / 2}" y="${y - 6}" text-anchor="middle" font-size="8" fill="#9A5B25">ajuste</text>
+      <text x="${x - 8}" y="${y - 6}" text-anchor="end" font-size="8" fill="#9A5B25">${fmtDim(fillerCm, unit)}</text>
       ${carcass}
     `;
   }
@@ -153,7 +161,7 @@ export function renderFurnitureSvg(state, disclaimer) {
     const minorLabel = altoMenor > 0 && altoMenor < height ? altoMenor : Math.round(height - dropCm);
     carcass += `
       <path d="M${x0} ${y} L${x + boxW} ${y + drop} L${x + boxW} ${y} Z" fill="#F2ECE1" stroke="#9A5B25" stroke-dasharray="3 3"/>
-      <text x="${x + boxW - 4}" y="${y + drop + 12}" text-anchor="end" font-size="9" fill="#9A5B25">alto menor ${minorLabel} cm</text>
+      <text x="${x + boxW - 4}" y="${y + drop + 12}" text-anchor="end" font-size="9" fill="#9A5B25">alto menor ${fmtDim(minorLabel, unit)}</text>
     `;
   }
 
@@ -168,7 +176,7 @@ export function renderFurnitureSvg(state, disclaimer) {
     }
     for (let i = 0; i < bodies; i += 1) {
       const bx = x + t + bodyW * i;
-      drawing += `<text x="${bx + bodyW / 2}" y="${usefulY}" text-anchor="middle" font-size="7" fill="#1C1917">${metrics.luzUtilCuerpoCm} cm</text>`;
+      drawing += `<text x="${bx + bodyW / 2}" y="${usefulY}" text-anchor="middle" font-size="7" fill="#1C1917">${fmtDim(metrics.luzUtilCuerpoCm, unit)}</text>`;
       if (shelves > 0) {
         for (let s = 1; s <= shelves; s += 1) {
           const sy = y + t + ((boxH - plinth - 2 * t) * s) / (shelves + 1);
@@ -219,19 +227,65 @@ export function renderFurnitureSvg(state, disclaimer) {
       }
     }
   } else {
-    drawing += `<rect x="${x + joint}" y="${y + joint}" width="${boxW - 2 * joint}" height="${boxH - plinth - joint}" fill="${fill}" fill-opacity="0.82" stroke="#231F1D" stroke-width="1.2"/>`;
-    const leafW = (boxW - 2 * joint) / leaves;
-    for (let i = 0; i < leaves; i += 1) {
-      const lx = x + joint + leafW * i;
-      drawing += `<rect x="${lx}" y="${y + joint}" width="${leafW}" height="${boxH - plinth - joint}" fill="none" stroke="#231F1D" stroke-width="1"/>`;
-      drawing += handleMark(tirador, lx, leafW, y, boxH, plinth);
-      if (doors === "abatibles") {
-        const hingeLeft = i % 2 === 0;
-        const hx = hingeLeft ? lx + 3 : lx + leafW - 3;
-        const sx = hingeLeft ? lx + leafW - 4 : lx + 4;
-        drawing += `<path d="M${sx} ${y + boxH - plinth - 8} Q ${(lx + leafW / 2).toFixed(1)} ${y + boxH * 0.45} ${hx} ${y + 14}" fill="none" stroke="#9A5B25" stroke-dasharray="4 3"/>`;
+    const usefulH = Math.max(0, boxH - plinth);
+    const usefulCm = Math.max(0, height - 7);
+    const visibleDrawers = drawers > 0 && state.cajonesTipo === "vistos";
+    const mixed = doors === "mixto";
+    const drawerCapCm = mixed ? usefulCm * 0.42 : usefulCm * 0.5;
+    const drawerStackCm = visibleDrawers ? Math.min(drawers * 20, drawerCapCm) : 0;
+    const drawerStack = drawerStackCm * scale;
+    const closedH = mixed ? usefulH * 0.42 : Math.max(0, usefulH - drawerStack);
+    const closedTop = mixed ? floorY - plinth - closedH : y + joint;
+    const doorBottom = floorY - plinth - drawerStack;
+
+    if (mixed) {
+      drawing += `<rect x="${x + t}" y="${y + t}" width="${Math.max(0, boxW - 2 * t)}" height="${Math.max(0, usefulH * 0.58 - t)}" fill="#FAF7F2" fill-opacity="0.55"/>`;
+      const innerW = boxW - 2 * t;
+      const bodyW = innerW / bodies;
+      for (let i = 0; i <= bodies; i += 1) {
+        const bx = x + t + bodyW * i;
+        drawing += `<rect x="${bx - t / 2}" y="${y + t}" width="${t}" height="${Math.max(0, usefulH * 0.58 - t)}" fill="#231F1D" fill-opacity="0.55"/>`;
+      }
+      if (shelves > 0) {
+        for (let i = 0; i < bodies; i += 1) {
+          const bx = x + t + bodyW * i;
+          for (let s = 1; s <= shelves; s += 1) {
+            const sy = y + t + ((usefulH * 0.58 - t) * s) / (shelves + 1);
+            drawing += `<rect x="${bx + 1}" y="${sy}" width="${Math.max(0, bodyW - 2)}" height="${Math.max(1.2, t * 0.7)}" fill="#3D5A45" fill-opacity="0.7"/>`;
+          }
+        }
       }
     }
+
+    if (visibleDrawers) {
+      const each = drawerStack / drawers;
+      for (let d = 0; d < drawers; d += 1) {
+        const dy = floorY - plinth - each * (d + 1);
+        drawing += `<rect x="${x + joint}" y="${dy}" width="${boxW - 2 * joint}" height="${Math.max(2, each - 1)}" fill="${fill}" fill-opacity="0.9" stroke="#231F1D"/>`;
+        drawing += handleMark(tirador, x + joint, boxW - 2 * joint, dy, each, 0);
+      }
+    }
+
+    if (!(mixed && visibleDrawers)) {
+      const leafTop = mixed ? closedTop : y + joint;
+      const leafH = mixed ? closedH : Math.max(8, doorBottom - leafTop);
+      if (!(visibleDrawers && leafH < 8)) {
+        drawing += `<rect x="${x + joint}" y="${leafTop}" width="${boxW - 2 * joint}" height="${leafH}" fill="${fill}" fill-opacity="0.82" stroke="#231F1D" stroke-width="1.2"/>`;
+        const leafW = (boxW - 2 * joint) / leaves;
+        for (let i = 0; i < leaves; i += 1) {
+          const lx = x + joint + leafW * i;
+          drawing += `<rect x="${lx}" y="${leafTop}" width="${leafW}" height="${leafH}" fill="none" stroke="#231F1D" stroke-width="1"/>`;
+          drawing += handleMark(tirador, lx, leafW, leafTop, leafH, 0);
+          if (doors === "abatibles" || doors === "mixto") {
+            const hingeLeft = i % 2 === 0;
+            const hx = hingeLeft ? lx + 3 : lx + leafW - 3;
+            const sx = hingeLeft ? lx + leafW - 4 : lx + 4;
+            drawing += `<path d="M${sx} ${leafTop + leafH - 8} Q ${(lx + leafW / 2).toFixed(1)} ${leafTop + leafH * 0.45} ${hx} ${leafTop + 10}" fill="none" stroke="#9A5B25" stroke-dasharray="4 3"/>`;
+          }
+        }
+      }
+    }
+
     if (doors === "correderas") {
       const midY = y + (boxH - plinth) * 0.5;
       drawing += `<path d="M${x + 16} ${midY} h28 m-8 -5 l8 5 l-8 5" fill="none" stroke="#9A5B25" stroke-width="1.4"/>`;
@@ -240,7 +294,7 @@ export function renderFurnitureSvg(state, disclaimer) {
     if (height >= 240) {
       const altilloY = y + 45 * scale;
       drawing += `<line x1="${x + joint}" y1="${altilloY}" x2="${x + boxW - joint}" y2="${altilloY}" stroke="#231F1D" stroke-width="1.2"/>`;
-      drawing += `<text x="${x + boxW + filler + 8}" y="${altilloY + 3}" font-size="8" fill="#3D5A45">altillo 45</text>`;
+      drawing += `<text x="${x + boxW + filler + 8}" y="${altilloY + 3}" font-size="8" fill="#3D5A45">altillo ${fmtDim(45, unit)}</text>`;
     }
   }
 
@@ -257,56 +311,57 @@ export function renderFurnitureSvg(state, disclaimer) {
     plan += `<path d="M${planX + planW} ${planY} h${-notch} v${notch} h${notch} z" fill="#FAF7F2" stroke="#9A5B25"/>`;
   }
 
-  let planNote = `fondo ${depth} cm · ${doors}`;
-  if (doors === "abatibles") {
+  let planNote = `fondo ${fmtDim(depth, unit)} · ${doors}`;
+  if (doors === "abatibles" || doors === "mixto") {
     const leafPlan = planW / leaves;
     for (let i = 0; i < leaves; i += 1) {
       const hx = planX + leafPlan * i;
       const r = leafPlan;
       plan += `<path d="M${hx} ${planY + planD} A ${r} ${r} 0 0 1 ${hx + r} ${planY + planD - r}" fill="none" stroke="#9A5B25"/>`;
     }
-    planNote = `apertura +${leafCm.toFixed(1)} cm`;
+    planNote = `apertura +${fmtDim(leafCm, unit)}`;
   } else if (doors === "correderas") {
     const rail = 8 * planScale;
     plan += `<line x1="${planX + 2}" y1="${planY + planD - rail}" x2="${planX + planW - 2}" y2="${planY + planD - rail}" stroke="#9A5B25"/>`;
     plan += `<line x1="${planX + 2}" y1="${planY + planD - rail / 2}" x2="${planX + planW - 2}" y2="${planY + planD - rail / 2}" stroke="#9A5B25"/>`;
-    planNote = `carril interior 8 cm · fondo ${depth} cm`;
+    planNote = `carril interior ${fmtDim(8, unit)} · fondo ${fmtDim(depth, unit)}`;
   }
 
   if (drawers > 0) {
     const pull = 45 * planScale;
     plan += `<line x1="${planX}" y1="${planY + planD + 8}" x2="${planX + planW}" y2="${planY + planD + 8}" stroke="#9A5B25" stroke-dasharray="3 3"/>`;
     plan += `<line x1="${planX + planW / 2}" y1="${planY + planD}" x2="${planX + planW / 2}" y2="${planY + planD + pull}" stroke="#9A5B25" stroke-dasharray="3 3"/>`;
-    planNote += ` · extracción +45 cm`;
+    planNote += ` · extracción +${fmtDim(45, unit)}`;
   }
 
   const legendX = x + boxW + filler + 16;
   const legend = [];
   if (mode === "interior") legend.push(`${thicknessMm} mm`);
+  if (fillerCm) legend.push(`Regleta ${fmtDim(fillerCm, unit)}`);
   if (showGuides) {
     const category = String(state.category || "").toLowerCase();
     if (category.includes("salón") || category.includes("tv")) legend.push(width > 155 ? "Ref. TV 65" : "Ref. TV 55");
     if (rods > 0 && height - 7 >= 100) legend.push(height - 7 >= 130 ? "Ref. prenda 130" : "Ref. camisa 100");
-    if (shelves > 0 && (height - 7) / (shelves + 1) >= 32) legend.push("Ref. A4 32 cm");
+    if (shelves > 0 && (height - 7) / (shelves + 1) >= 32) legend.push(`Ref. A4 ${fmtDim(32, unit)}`);
   }
   const vbW = Math.max(480, legendX + 108);
   const planNoteY = planY + planD + (drawers > 0 ? Math.max(62, 45 * planScale + 18) : 20);
   const cartelaTop = planNoteY + 22;
   const fecha = new Date().toLocaleDateString("es-ES");
-  const altoTxt = sloped && altoMenor ? `${height}/${altoMenor}` : `${height}`;
+  const altoTxt = sloped && altoMenor ? `${fmtDim(height, unit)}/${fmtDim(altoMenor, unit)}` : fmtDim(height, unit);
   const acabado = state.bicolor
     ? `${state.finishName || "acabado"} / interior ${state.acabadoInteriorName || state.acabadoInterior || ""}`
     : state.finishName || "acabado pendiente";
   const cartela = [
     state.category || "Mueble",
-    `${width} × ${altoTxt} × ${depth} cm`,
+    `${fmtDim(width, unit)} × ${altoTxt} × ${fmtDim(depth, unit)}`,
     acabado,
     fecha,
   ];
   const disclaimerLines = wrapDisclaimer(disclaimer, 46);
   const vbH = cartelaTop + cartela.length * 14 + disclaimerLines.length * 13 + 16;
 
-  const figure = showScale ? humanSilhouette(28, floorY, scale) : "";
+  const figure = showScale ? humanSilhouette(28, floorY, scale, unit) : "";
   const title = mode === "frentes" ? "Alzado · frentes" : "Alzado · interior";
 
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -321,8 +376,8 @@ export function renderFurnitureSvg(state, disclaimer) {
   ${figure}
   ${carcass}
   ${drawing}
-  <text x="${x + boxW / 2}" y="${widthDimY}" text-anchor="middle" font-size="12" fill="#1C1917">${width} cm</text>
-  <text x="${x - 10}" y="${y + boxH / 2}" text-anchor="end" font-size="12" fill="#1C1917">${height} cm</text>
+  <text x="${x + boxW / 2}" y="${widthDimY}" text-anchor="middle" font-size="12" fill="#1C1917">${fmtDim(width, unit)}</text>
+  <text x="${x - 10}" y="${y + boxH / 2}" text-anchor="end" font-size="12" fill="#1C1917">${fmtDim(height, unit)}</text>
   ${legend.map((line, index) => `<text x="${legendX}" y="${y + 14 + index * 13}" font-size="8" fill="#3D5A45">${escapeXml(line)}</text>`).join("")}
   <text x="20" y="${planY - 14}" font-family="Georgia, serif" font-size="13" fill="#231F1D">Mini-planta · fondo y apertura</text>
   ${plan}
@@ -343,7 +398,7 @@ export function renderFurnitureSvg(state, disclaimer) {
 }
 
 function toolbarMarkup(state) {
-  const frontsDisabled = (state?.doors || "abatibles") === "abierto";
+  const frontsDisabled = !["abatibles", "correderas", "mixto"].includes(state?.doors || "abatibles");
   if (frontsDisabled) viewer.mode = "interior";
   const interiorActive = viewer.mode === "interior" ? " is-active" : "";
   const frontsActive = viewer.mode === "frentes" ? " is-active" : "";

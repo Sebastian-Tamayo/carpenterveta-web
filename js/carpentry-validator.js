@@ -32,16 +32,24 @@ function isLibraryOrTable(category) {
   return value.includes("librer") || value.includes("mesa") || value.includes("escritorio") || value === "libreria" || value === "mesa";
 }
 
+function allowedRegletaSideCm(value) {
+  const side = Number(value);
+  return side === 2 || side === 2.5 || side === 3 ? side : 2.5;
+}
+
 export function calculateCabinetMetrics(state) {
   const ancho = Number(state.width) || 0;
-  const cuerpos = Math.max(1, Number(state.bodies ?? state.bays) || 1);
+  const cuerpos = Math.max(1, Number(state.bodies ?? state.bays ?? state.cuerpos) || 1);
   const encaje = state.fit || state.encaje || "empotrado";
-  const regletasCm = encaje === "empotrado" ? 5.0 : 0;
+  const regletaPorLadoCm = encaje === "empotrado" ? allowedRegletaSideCm(state.regletaSideCm) : 0;
+  const regletasCm = regletaPorLadoCm * 2;
   const vanoMedio = ancho / cuerpos;
   const espesorCm = vanoMedio > 95 || isLibraryOrTable(state.category) ? 3.0 : 1.9;
   const luzUtilCuerpoCm = Number(((ancho - regletasCm - (cuerpos + 1) * espesorCm) / cuerpos).toFixed(1));
   return {
+    regletaPorLadoCm,
     regletasCm,
+    vanoMedio,
     espesorCm,
     espesorMm: Math.round(espesorCm * 10),
     luzUtilCuerpoCm,
@@ -55,6 +63,7 @@ export function recommendedThicknessMm(state) {
 export function doorLeafCount(state) {
   const bodies = Math.max(1, Number(state.bodies ?? state.bays) || 1);
   if (state.doors === "correderas") return Math.max(2, bodies);
+  if (state.doors === "abierto") return 0;
   return bodies;
 }
 
@@ -119,19 +128,19 @@ export function validateDraft(state) {
     }
   }
 
-  const rods = Number(state.rods ?? state.rails) || 0;
+  const rodsForSlide = Number(state.rods ?? state.rails) || 0;
   const slidingTight =
     state.doors === "correderas" &&
     depth &&
     depth < 62 &&
-    (WARDROBE_CATEGORIES.includes(state.category) || rods > 0);
+    (WARDROBE_CATEGORIES.includes(state.category) || rodsForSlide > 0);
   if (slidingTight) {
     warnings.push(
       "Puertas correderas con fondo justo: el doble carril consume 7-8 cm. Conviene un fondo total de 62-65 cm o pasar a puertas abatibles para que las perchas no rocen."
     );
   }
 
-  if (state.doors === "abatibles" && width) {
+  if ((state.doors === "abatibles" || state.doors === "mixto") && width) {
     const leafCm = width / doorLeafCount(state);
     if (leafCm > 60) {
       warnings.push(
@@ -164,6 +173,39 @@ export function validateDraft(state) {
     if (!warnings.includes(text)) warnings.push(text);
   });
 
+  const cuerpos = Math.max(1, Number(state.bodies ?? state.bays ?? state.cuerpos) || 1);
+  const rods = Number(state.rods ?? state.rails) || 0;
+  const quickFixes = [];
+  if (width && metrics.vanoMedio > 95) {
+    quickFixes.push({
+      id: "add-bay",
+      label: "Añadir 1 cuerpo divisor",
+      patch: { cuerpos: cuerpos + 1 },
+    });
+  }
+  if (rods > 0 && (state.doors === "abatibles" || state.doors === "mixto") && depth && depth < 55) {
+    quickFixes.push({
+      id: "fix-depth-55",
+      label: "Ajustar fondo a 55 cm",
+      patch: { fondo: 55 },
+    });
+  }
+  if (rods > 0 && state.doors === "correderas" && depth && depth < 62) {
+    quickFixes.push({
+      id: "fix-depth-62",
+      label: "Ajustar fondo a 62 cm",
+      patch: { fondo: 62 },
+    });
+  }
+  if (width && metrics.luzUtilCuerpoCm < 24 && cuerpos > 1) {
+    const cuerposMaxViables = Math.max(1, Math.floor((width - metrics.regletasCm - 1.9) / 26));
+    quickFixes.push({
+      id: "fix-bays",
+      label: `Ajustar a ${cuerposMaxViables} cuerpo(s)`,
+      patch: { cuerpos: cuerposMaxViables },
+    });
+  }
+
   return {
     ok: errors.length === 0,
     errors,
@@ -172,6 +214,7 @@ export function validateDraft(state) {
     minDepthCm: minDepth,
     thicknessMm: metrics.espesorMm,
     metrics,
+    quickFixes,
   };
 }
 
@@ -190,14 +233,14 @@ export function calculateWorkshopSpecs(state) {
   const doors = state.doors || "abatibles";
   const currentLeaves = Number(state.numHojas || state.hojas) || 0;
   const numHojas =
-    doors === "abatibles"
+    doors === "abatibles" || doors === "mixto"
       ? Math.max(1, currentLeaves || Math.round(ancho / 50) || 1)
       : doors === "correderas"
         ? Math.max(2, currentLeaves || bodyCount(state))
         : 0;
   const altoHoja = Math.max(40, alto - 7);
   const bisagrasPorHoja = altoHoja <= 100 ? 2 : altoHoja <= 165 ? 3 : altoHoja <= 220 ? 4 : 5;
-  const totalBisagras = doors === "abatibles" ? numHojas * bisagrasPorHoja : 0;
+  const totalBisagras = doors === "abatibles" || doors === "mixto" ? numHojas * bisagrasPorHoja : 0;
   const guiasCajon = Math.max(0, Number(state.cajones || state.drawers || 0));
   const traseraMm = 8;
   const prendasColgadasAprox = barras > 0 ? Math.round(barras * metrics.luzUtilCuerpoCm * 0.32) : 0;
@@ -247,7 +290,7 @@ export function calculateWorkshopSpecs(state) {
       largoCm: altoHoja,
       anchoCm: Number((ancho / numHojas).toFixed(1)),
       espesorMm,
-      notas: doors === "correderas" ? "Hoja corredera" : "Hoja abatible",
+      notas: doors === "correderas" ? "Hoja corredera" : doors === "mixto" ? "Hoja mixta inferior" : "Hoja abatible",
     });
   }
   cutlistRows.push(
@@ -294,7 +337,7 @@ export function calculateWorkshopSpecs(state) {
     numCuerpos,
     numHojas,
     altoHoja,
-    bisagrasPorHoja: doors === "abatibles" ? bisagrasPorHoja : 0,
+    bisagrasPorHoja: doors === "abatibles" || doors === "mixto" ? bisagrasPorHoja : 0,
     totalBisagras,
     guiasCajon,
     traseraMm,

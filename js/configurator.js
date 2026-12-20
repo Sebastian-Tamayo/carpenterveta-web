@@ -27,7 +27,7 @@ function $(form, selector) {
 export function computeDespiece(state) {
   const cuerpos = Math.max(1, Number(state.bodies ?? state.bays) || 1);
   const metrics = calculateCabinetMetrics({ ...state, bodies: cuerpos });
-  const line = `Despiece orientativo: ${cuerpos} cuerpo(s) de ${metrics.luzUtilCuerpoCm} cm útiles · tablero ${metrics.espesorMm} mm${metrics.regletasCm ? " (+ regletas 2,5 cm)" : ""}`;
+  const line = `Despiece orientativo: ${cuerpos} cuerpo(s) de ${metrics.luzUtilCuerpoCm} cm útiles · tablero ${metrics.espesorMm} mm${metrics.regletasCm ? ` · regleta 2 × ${metrics.regletaPorLadoCm} cm` : ""}`;
   return { ...metrics, line, cuerpos };
 }
 
@@ -51,7 +51,33 @@ function presetToState(preset) {
     tirador: preset.tirador || "unero",
     obstacles: preset.obstacles || [],
     includePrompt: preset.includePrompt,
+    regletaSideCm: preset.regletaSideCm ?? 2.5,
+    cajonesTipo: preset.cajonesTipo || "interiores",
+    unidadMedida: preset.unidadMedida || "cm",
   };
+}
+
+function currentUnit(form) {
+  return form.dataset.unit === "mm" ? "mm" : "cm";
+}
+
+function displayFromCm(value, unit) {
+  if (value === "" || value == null) return "";
+  const cm = Number(value);
+  if (!Number.isFinite(cm)) return "";
+  return unit === "mm" ? String(Math.round(cm * 10)) : String(cm);
+}
+
+function cmFromDisplay(value, unit) {
+  if (value === "" || value == null) return "";
+  const shown = Number(value);
+  if (!Number.isFinite(shown)) return "";
+  return unit === "mm" ? shown / 10 : shown;
+}
+
+function setMeasureValue(form, key, cmValue) {
+  if (!form[key]) return;
+  form[key].value = displayFromCm(cmValue, currentUnit(form));
 }
 
 export function readState(form, config) {
@@ -61,14 +87,16 @@ export function readState(form, config) {
   const interiorId = bicolor ? form.acabadoInterior?.value || finishId : finishId;
   const interior = (config.woodFinishes || []).find((item) => item.id === interiorId);
   const doors = form.querySelector('input[name="doors"]:checked')?.value || "abatibles";
+  const unit = currentUnit(form);
+  const fit = form.querySelector('input[name="fit"]:checked')?.value || "empotrado";
   const state = {
     category: form.querySelector('input[name="category"]:checked')?.value || "",
-    fit: form.querySelector('input[name="fit"]:checked')?.value || "empotrado",
-    width: form.width.value,
-    height: form.height.value,
-    depth: form.depth.value,
+    fit,
+    width: cmFromDisplay(form.width.value, unit),
+    height: cmFromDisplay(form.height.value, unit),
+    depth: cmFromDisplay(form.depth.value, unit),
     techoInclinado: Boolean(form.techoInclinado?.checked),
-    altoMenor: form.techoInclinado?.checked ? form.altoMenor?.value || "" : "",
+    altoMenor: form.techoInclinado?.checked ? cmFromDisplay(form.altoMenor?.value || "", unit) : "",
     obstacles: [...form.querySelectorAll('input[name="obstacle"]:checked')].map((el) => el.value),
     bodies: form.bodies.value,
     shelves: form.shelves.value,
@@ -82,6 +110,9 @@ export function readState(form, config) {
     acabadoInterior: interiorId,
     acabadoInteriorName: interior?.name || finish?.name || "",
     tirador: doors === "abierto" ? "" : form.tirador?.value || "unero",
+    regletaSideCm: fit === "empotrado" ? Number(form.querySelector('input[name="regletaSideCm"]:checked')?.value || 2.5) : 0,
+    cajonesTipo: form.querySelector('input[name="cajonesTipo"]:checked')?.value || "interiores",
+    unidadMedida: unit,
     accesoMontaje: form.accesoMontaje?.value || "estandar",
     desplomeAnchoCm: Number(form.dataset.desplomeAncho || 0),
     desplomeAltoCm: Number(form.dataset.desplomeAlto || 0),
@@ -98,9 +129,17 @@ function applyState(form, state) {
   if (category) category.checked = true;
   const fit = form.querySelector(`input[name="fit"][value="${state.fit}"]`);
   if (fit) fit.checked = true;
-  ["width", "height", "depth", "bodies", "shelves", "drawers", "rods", "altoMenor"].forEach((key) => {
+  ["bodies", "shelves", "drawers", "rods"].forEach((key) => {
     if (state[key] != null && form[key]) form[key].value = state[key];
   });
+  if (state.unidadMedida === "mm" || state.unidadMedida === "cm") form.dataset.unit = state.unidadMedida;
+  ["width", "height", "depth", "altoMenor"].forEach((key) => {
+    if (state[key] != null && state[key] !== "") setMeasureValue(form, key, state[key]);
+  });
+  const regleta = form.querySelector(`input[name="regletaSideCm"][value="${state.regletaSideCm ?? 2.5}"]`);
+  if (regleta) regleta.checked = true;
+  const cajonesTipo = form.querySelector(`input[name="cajonesTipo"][value="${state.cajonesTipo || "interiores"}"]`);
+  if (cajonesTipo) cajonesTipo.checked = true;
   if (form.techoInclinado) form.techoInclinado.checked = Boolean(state.techoInclinado);
   form.querySelectorAll('input[name="obstacle"]').forEach((el) => {
     el.checked = (state.obstacles || []).includes(el.value);
@@ -155,6 +194,9 @@ export function buildShareUrl(state) {
   if (Number(state.desplomeAnchoCm) > 0) params.set("dw", String(state.desplomeAnchoCm));
   if (Number(state.desplomeAltoCm) > 0) params.set("dh", String(state.desplomeAltoCm));
   params.set("acc", state.accesoMontaje || "estandar");
+  params.set("rg", String(state.regletaSideCm ?? 2.5));
+  params.set("ct", state.cajonesTipo || "interiores");
+  params.set("un", state.unidadMedida || "cm");
   return `${window.location.origin}${window.location.pathname}#cfg=${params.toString()}`;
 }
 
@@ -186,6 +228,9 @@ function readShareHash() {
     desplomeAnchoCm: Number(params.get("dw") || 0),
     desplomeAltoCm: Number(params.get("dh") || 0),
     accesoMontaje: params.get("acc") || "estandar",
+    regletaSideCm: Number(params.get("rg") || 2.5),
+    cajonesTipo: params.get("ct") || "interiores",
+    unidadMedida: params.get("un") === "mm" ? "mm" : "cm",
   };
 }
 
@@ -210,10 +255,11 @@ function writeVariants(variants) {
 }
 
 const STEP_COPY = [
-  "Paso 1 de 4: tipología y encaje.",
-  "Paso 2 de 4: medidas del hueco.",
-  "Paso 3 de 4: interior, puertas y acabado.",
-  "Paso 4 de 4: revisión de taller.",
+  "Paso 1 de 5: tipología e instalación.",
+  "Paso 2 de 5: dimensiones y obstáculos.",
+  "Paso 3 de 5: interior, frentes y madera.",
+  "Paso 4 de 5: validación mecánica de carpintería.",
+  "Paso 5 de 5: fotos, simulación y entrega.",
 ];
 
 function renderSummary(host, state) {
@@ -222,11 +268,13 @@ function renderSummary(host, state) {
     host.textContent = "Completa las medidas para ver el resumen de la ficha.";
     return;
   }
-  const alto = state.techoInclinado && state.altoMenor ? `${state.height}/${state.altoMenor}` : state.height;
+  const unit = state.unidadMedida === "mm" ? "mm" : "cm";
+  const fmt = (value) => (unit === "mm" ? `${Math.round(Number(value) * 10)} mm` : `${value} cm`);
+  const alto = state.techoInclinado && state.altoMenor ? `${fmt(state.height).replace(` ${unit}`, "")}/${fmt(state.altoMenor)}` : fmt(state.height);
   const acabado = state.bicolor
     ? `${state.finishName || "acabado pendiente"} / interior ${state.acabadoInteriorName || state.acabadoInterior}`
     : state.finishName || "acabado pendiente";
-  host.innerHTML = `${state.category} · ${state.width} × ${alto} × ${state.depth} cm · ${state.doors} · ${acabado}<span class="cutlist-badge">${state.despiece?.line || ""}</span>`;
+  host.innerHTML = `${state.category} · ${fmt(state.width).replace(` ${unit}`, "")} × ${alto} × ${fmt(state.depth)} · ${state.doors} · ${acabado}<span class="cutlist-badge">${state.despiece?.line || ""}</span>`;
 }
 
 function renderValidation(host, result) {
@@ -242,6 +290,18 @@ function renderValidation(host, result) {
     blocks.unshift('<p class="alert alert--ok">Medidas listas para la ficha preliminar. El taller hará la medición oficial.</p>');
   }
   host.innerHTML = blocks.join("");
+  const fixHost = host.parentElement?.querySelector("[data-autofix-list]");
+  if (!fixHost) return;
+  fixHost.replaceChildren();
+  (result.quickFixes || []).forEach((fix) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "autofix-pill";
+    btn.dataset.autofix = fix.id;
+    btn.textContent = fix.label;
+    btn._patch = fix.patch;
+    fixHost.append(btn);
+  });
 }
 
 function ensureExtraFields(form, config) {
@@ -323,7 +383,7 @@ function ensureExtraFields(form, config) {
     step4.append(hardware);
   }
 
-  if (step4 && !form.querySelector("#hole-photo-input")) {
+  if (!form.querySelector("#hole-photo-input") && step4) {
     const box = document.createElement("div");
     box.className = "hole-photo-box";
     box.innerHTML = `
@@ -331,8 +391,51 @@ function ensureExtraFields(form, config) {
       <input type="file" accept="image/*" id="hole-photo-input" />
       <p class="hole-photo-box__hint">La foto no se sube. Si puedes, hazla vertical de suelo a techo, con el rodapié a la vista.</p>
       <div data-hole-photo-preview hidden></div>`;
-    step4.append(box);
+    (form.querySelector('[data-step="5"]') || step4).append(box);
   }
+}
+
+function syncUnitControls(form) {
+  const unit = currentUnit(form);
+  form.querySelectorAll(".unit-toggle [data-unit]").forEach((btn) => {
+    const active = btn.getAttribute("data-unit") === unit;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  const limits = unit === "mm"
+    ? { width: [200, 6000], height: [200, 4000], depth: [150, 1200], altoMenor: [150, 4000] }
+    : { width: [20, 600], height: [20, 400], depth: [15, 120], altoMenor: [15, 400] };
+  Object.entries(limits).forEach(([key, [min, max]]) => {
+    if (!form[key]) return;
+    form[key].min = String(min);
+    form[key].max = String(max);
+    form[key].step = "1";
+  });
+  const labels = {
+    width: `Ancho (${unit})`,
+    height: `Alto (${unit})`,
+    depth: `Fondo (${unit})`,
+    altoMenor: `Alto menor (${unit})`,
+  };
+  Object.entries(labels).forEach(([key, text]) => {
+    const label = form.querySelector(`label[for="${key}"]`);
+    if (label) label.textContent = text;
+  });
+}
+
+function applyUnit(form, nextUnit) {
+  const prev = currentUnit(form);
+  if (prev === nextUnit) {
+    syncUnitControls(form);
+    return;
+  }
+  ["width", "height", "depth", "altoMenor"].forEach((key) => {
+    if (!form[key] || form[key].value === "") return;
+    const cm = cmFromDisplay(form[key].value, prev);
+    form[key].value = displayFromCm(cm, nextUnit);
+  });
+  form.dataset.unit = nextUnit;
+  syncUnitControls(form);
 }
 
 function syncConditionalFields(form) {
@@ -350,6 +453,12 @@ function syncConditionalFields(form) {
     tiradorField.hidden = open;
     form.tirador.disabled = open;
   }
+  const fit = form.querySelector('input[name="fit"]:checked')?.value || "empotrado";
+  const regletaField = form.querySelector("[data-regleta-field]");
+  if (regletaField) regletaField.hidden = fit !== "empotrado";
+  const drawers = Number(form.drawers?.value || 0);
+  const cajonesField = form.querySelector("[data-cajones-tipo]");
+  if (cajonesField) cajonesField.hidden = !(drawers > 0 && doors !== "abierto");
 }
 
 function renderPhotoPreview(form) {
@@ -420,22 +529,24 @@ export function initConfigurator(config) {
     btn.type = "button";
     btn.textContent = `${tpl.label} · ${tpl.width}×${tpl.height}×${tpl.depth}`;
     btn.addEventListener("click", () => {
-      form.width.value = tpl.width;
-      form.height.value = tpl.height;
-      form.depth.value = tpl.depth;
+      setMeasureValue(form, "width", tpl.width);
+      setMeasureValue(form, "height", tpl.height);
+      setMeasureValue(form, "depth", tpl.depth);
       refresh();
     });
     templatesHost.append(btn);
   });
 
+  form.dataset.unit = savedDraft?.unidadMedida === "mm" ? "mm" : "cm";
   applyState(form, savedDraft);
+  syncUnitControls(form);
   syncConditionalFields(form);
   if (draftBanner && !shared && draftHasMeasures(savedDraft)) {
     draftBanner.classList.remove("hidden");
   }
 
   function showStep(next) {
-    step = Math.min(4, Math.max(1, next));
+    step = Math.min(5, Math.max(1, next));
     form.querySelectorAll("[data-step]").forEach((panel) => {
       panel.hidden = Number(panel.dataset.step) !== step;
     });
@@ -446,7 +557,7 @@ export function initConfigurator(config) {
       else label.removeAttribute("aria-current");
     });
     form.querySelector("[data-prev]").disabled = step === 1;
-    form.querySelector("[data-next]").textContent = step === 4 ? "Revisar croquis" : "Siguiente";
+    form.querySelector("[data-next]").textContent = step === 5 ? "Revisar croquis" : "Siguiente";
     if (statusHost) statusHost.textContent = STEP_COPY[step - 1];
   }
 
@@ -561,9 +672,25 @@ export function initConfigurator(config) {
   form.querySelector("[data-apply-min-measures]")?.addEventListener("click", () => {
     const widthStats = measureStats([...form.querySelectorAll("[data-ancho-punto]")].map((input) => input.value));
     const heightStats = measureStats([...form.querySelectorAll("[data-alto-punto]")].map((input) => input.value));
-    if (widthStats) form.width.value = widthStats.min;
-    if (heightStats) form.height.value = heightStats.min;
+    if (widthStats) setMeasureValue(form, "width", widthStats.min);
+    if (heightStats) setMeasureValue(form, "height", heightStats.min);
     updateThreePoint();
+    refresh();
+  });
+
+  form.querySelectorAll(".unit-toggle [data-unit]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      applyUnit(form, btn.getAttribute("data-unit") === "mm" ? "mm" : "cm");
+      refresh();
+    });
+  });
+
+  form.addEventListener("click", (event) => {
+    const pill = event.target.closest("[data-autofix]");
+    if (!pill) return;
+    const patch = pill._patch || {};
+    if (patch.cuerpos != null && form.bodies) form.bodies.value = patch.cuerpos;
+    if (patch.fondo != null) setMeasureValue(form, "depth", patch.fondo);
     refresh();
   });
 
@@ -612,7 +739,7 @@ export function initConfigurator(config) {
       form.width.focus();
       return;
     }
-    if (step < 4) showStep(step + 1);
+    if (step < 5) showStep(step + 1);
     refresh();
   });
 
@@ -646,7 +773,12 @@ export function initConfigurator(config) {
       rods: 1,
       tirador: "unero",
       includePrompt: true,
+      regletaSideCm: 2.5,
+      cajonesTipo: "interiores",
+      unidadMedida: "cm",
     });
+    form.dataset.unit = "cm";
+    syncUnitControls(form);
     renderPhotoPreview(form);
     draftBanner.classList.add("hidden");
     showStep(1);
@@ -662,7 +794,7 @@ export function initConfigurator(config) {
     refresh();
   });
 
-  showStep(shared ? 4 : 1);
+  showStep(shared ? 5 : 1);
   refresh();
   if (shared) document.getElementById("disenador")?.scrollIntoView({ behavior: "smooth" });
 
