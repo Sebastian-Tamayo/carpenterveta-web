@@ -131,10 +131,42 @@ export async function getSignedStorageUrl(bucket, path, expiresIn = 3600) {
   return signed.startsWith("http") ? signed : `${state.url}/storage/v1${signed}`;
 }
 
+const LEAD_COLUMNS = [
+  "id",
+  "codigo_corto",
+  "categoria",
+  "encaje",
+  "ancho_cm",
+  "alto_cm",
+  "alto_menor_cm",
+  "fondo_cm",
+  "acabado_ext",
+  "acabado_int",
+  "frente",
+  "tirador",
+  "config_json",
+  "share_url",
+  "foto_hueco_path",
+  "lamina_path",
+  "quiere_ia",
+  "consentimiento_rgpd",
+  "cliente_nombre",
+  "cliente_telefono",
+  "cliente_zona",
+  "estado",
+  "notas_taller",
+];
+
+const PORTFOLIO_COLUMNS =
+  "id,tipo,titulo,categoria,acabado,medidas,imagen_despues_url,imagen_antes_url,reel_url,visible,orden";
+
 export async function insertLeadRecord(record = {}) {
   if (!isSupabaseEnabled()) return null;
   const id = record.id || crypto.randomUUID();
-  const payload = { ...record, id };
+  const payload = { id };
+  LEAD_COLUMNS.forEach((column) => {
+    if (column !== "id" && record[column] !== undefined) payload[column] = record[column];
+  });
   const result = await request("/rest/v1/solicitudes_taller", {
     method: "POST",
     headers: authHeaders({
@@ -148,11 +180,11 @@ export async function insertLeadRecord(record = {}) {
 
 export async function fetchPublicPortfolio() {
   if (!isSupabaseEnabled()) return [];
-  const rows = await request("/rest/v1/portafolio_obras?select=*", {
+  const rows = await request(`/rest/v1/portafolio_obras?select=${PORTFOLIO_COLUMNS}`, {
     headers: authHeaders(),
   });
   if (!Array.isArray(rows)) return [];
-  return rows.filter((row) => row && row.visible !== false && row.oculto !== true);
+  return rows.filter((row) => row && row.visible !== false);
 }
 
 export async function listLeadRecords() {

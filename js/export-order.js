@@ -331,7 +331,7 @@ function withTimeout(promise, ms) {
   ]);
 }
 
-async function prepareCloudLead(state, config, svg, contact) {
+async function prepareCloudLead(state, config, svg, contact, includePrompt) {
   const leadId = crypto.randomUUID();
   const codigoCorto = `CR-${leadId.slice(0, 4).toUpperCase()}`;
   const buckets = getSupabaseBuckets();
@@ -351,23 +351,33 @@ async function prepareCloudLead(state, config, svg, contact) {
     }
   }
 
+  const acabadoExt = state.finishName || state.finish || "";
   const saved = await insertLeadRecord({
     id: leadId,
     codigo_corto: codigoCorto,
+    categoria: state.category || "",
+    encaje: state.fit || "",
+    ancho_cm: Number(state.width) || null,
+    alto_cm: Number(state.height) || null,
+    alto_menor_cm: state.techoInclinado && state.altoMenor ? Number(state.altoMenor) : null,
+    fondo_cm: Number(state.depth) || null,
+    acabado_ext: acabadoExt,
+    acabado_int: state.bicolor
+      ? state.acabadoInteriorName || state.acabadoInterior || acabadoExt
+      : acabadoExt,
+    frente: state.doors || "",
+    tirador: state.tirador || "",
+    config_json: state,
+    share_url: buildShareUrl(state),
+    foto_hueco_path: huecoPath,
+    lamina_path: laminaPath,
+    quiere_ia: Boolean(includePrompt),
+    consentimiento_rgpd: true,
     cliente_nombre: contact.cliente_nombre,
     cliente_telefono: contact.cliente_telefono,
     cliente_zona: contact.cliente_zona,
-    ancho_cm: Number(state.width) || null,
-    alto_cm: Number(state.height) || null,
-    fondo_cm: Number(state.depth) || null,
-    acabado: state.finishName || state.finish || "",
-    frente: state.doors || "",
-    config_json: state,
-    share_url: buildShareUrl(state),
-    lamina_path: laminaPath,
-    foto_hueco_path: huecoPath,
     estado: "nuevo",
-    consentimiento_rgpd: true,
+    notas_taller: "",
   });
   if (!saved) throw new Error("insert");
   return { leadId, codigoCorto };
@@ -434,7 +444,10 @@ export function bindExportActions({ getState, getConfig, getSvg, getIncludePromp
       waBtn.disabled = true;
       waBtn.textContent = "Preparando ficha de taller...";
       try {
-        const cloud = await withTimeout(prepareCloudLead(state, config, getSvg(), contact), 6500);
+        const cloud = await withTimeout(
+          prepareCloudLead(state, config, getSvg(), contact, getIncludePrompt()),
+          6500
+        );
         message = `Ref. Taller: ${cloud.codigoCorto}\n${message}\nFicha privada taller: ${window.location.origin}/taller.html#pedido=${cloud.leadId}`;
       } catch {
         message = buildOrderMessage(state, config, getIncludePrompt());
