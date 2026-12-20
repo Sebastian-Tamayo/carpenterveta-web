@@ -344,6 +344,63 @@
   color: var(--muted);
 }
 
+.field--conditional select,
+.field--conditional input[type="number"] {
+  background: #faf7f2;
+  border-color: rgba(35, 31, 29, 0.28);
+  color: #231f1d;
+}
+
+.field--conditional select:focus,
+.field--conditional input[type="number"]:focus {
+  outline: 2px solid #9a5b25;
+  outline-offset: 1px;
+}
+
+.despiece-badge {
+  display: block;
+  margin-top: 0.45rem;
+  padding: 0.35rem 0.55rem;
+  background: #3d5a45;
+  color: #faf7f2;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.hole-photo-box {
+  margin-top: 1rem;
+  padding: 0.85rem 0.9rem;
+  background: #f2ece1;
+  border: 1px solid rgba(35, 31, 29, 0.14);
+  color: #231f1d;
+}
+
+.hole-photo-box label {
+  display: block;
+  font-weight: 650;
+  margin-bottom: 0.4rem;
+}
+
+.hole-photo-box input[type="file"] {
+  width: 100%;
+  font: inherit;
+}
+
+.hole-photo-box__hint {
+  margin: 0.45rem 0 0;
+  color: #5c534c;
+  font-size: 0.86rem;
+}
+
+.hole-photo-box img {
+  display: block;
+  max-height: 160px;
+  width: auto;
+  margin: 0.7rem 0 0.55rem;
+  border-radius: 8px;
+  border: 1px solid rgba(35, 31, 29, 0.14);
+}
+
 .faq__list {
   border-top: 1px solid var(--line-strong);
 }

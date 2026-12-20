@@ -13,30 +13,67 @@ const TEMPLATES = [
   { label: "Aparador", width: 160, height: 85, depth: 45 },
 ];
 
+const TIRADORES = [
+  { id: "unero", label: "Uñero fresado integrado" },
+  { id: "push", label: "Apertura Push sin tirador" },
+  { id: "madera", label: "Tirador lineal en madera" },
+];
+
 function $(form, selector) {
   return form.querySelector(selector);
+}
+
+function categoryKey(category) {
+  const value = String(category || "").toLowerCase();
+  if (value.includes("librer")) return "libreria";
+  if (value.includes("mesa") || value.includes("escritorio")) return "mesa";
+  return value;
+}
+
+export function computeDespiece(state) {
+  const ancho = Number(state.width) || 0;
+  const cuerpos = Math.max(1, Number(state.bodies) || 1);
+  const encaje = state.fit || "empotrado";
+  const categoria = categoryKey(state.category);
+  const regletasCm = encaje === "empotrado" ? 5.0 : 0;
+  const espesorCm = ancho / cuerpos > 95 || categoria === "libreria" || categoria === "mesa" ? 3.0 : 1.9;
+  const luzUtilCuerpoCm = Number(((ancho - regletasCm - (cuerpos + 1) * espesorCm) / cuerpos).toFixed(1));
+  const line = `Despiece orientativo: ${cuerpos} cuerpo(s) de ${luzUtilCuerpoCm} cm útiles interiores (tablero ${espesorCm * 10} mm${regletasCm ? " + 2 regletas ajuste 2,5 cm" : ""})`;
+  return { regletasCm, espesorCm, luzUtilCuerpoCm, line, cuerpos };
 }
 
 export function readState(form, config) {
   const finishId = form.finish.value;
   const finish = (config.woodFinishes || []).find((item) => item.id === finishId);
-  return {
+  const bicolor = Boolean(form.bicolor?.checked);
+  const interiorId = bicolor ? form.acabadoInterior?.value || finishId : finishId;
+  const interior = (config.woodFinishes || []).find((item) => item.id === interiorId);
+  const doors = form.querySelector('input[name="doors"]:checked')?.value || "abatibles";
+  const state = {
     category: form.querySelector('input[name="category"]:checked')?.value || "",
     fit: form.querySelector('input[name="fit"]:checked')?.value || "empotrado",
     width: form.width.value,
     height: form.height.value,
     depth: form.depth.value,
+    techoInclinado: Boolean(form.techoInclinado?.checked),
+    altoMenor: form.techoInclinado?.checked ? form.altoMenor?.value || "" : "",
     obstacles: [...form.querySelectorAll('input[name="obstacle"]:checked')].map((el) => el.value),
     bodies: form.bodies.value,
     shelves: form.shelves.value,
     drawers: form.drawers.value,
     rods: form.rods.value,
-    doors: form.querySelector('input[name="doors"]:checked')?.value || "abatibles",
+    doors,
     finish: finishId,
     finishName: finish?.name || "",
     finishHex: finish?.hex || "#C89D6C",
+    bicolor,
+    acabadoInterior: interiorId,
+    acabadoInteriorName: interior?.name || finish?.name || "",
+    tirador: doors === "abierto" ? "" : form.tirador?.value || "unero",
     includePrompt: form.includePrompt.checked,
   };
+  state.despiece = computeDespiece(state);
+  return state;
 }
 
 function applyState(form, state) {
@@ -45,20 +82,25 @@ function applyState(form, state) {
   if (category) category.checked = true;
   const fit = form.querySelector(`input[name="fit"][value="${state.fit}"]`);
   if (fit) fit.checked = true;
-  ["width", "height", "depth", "bodies", "shelves", "drawers", "rods"].forEach((key) => {
+  ["width", "height", "depth", "bodies", "shelves", "drawers", "rods", "altoMenor"].forEach((key) => {
     if (state[key] != null && form[key]) form[key].value = state[key];
   });
+  if (form.techoInclinado) form.techoInclinado.checked = Boolean(state.techoInclinado);
   form.querySelectorAll('input[name="obstacle"]').forEach((el) => {
     el.checked = (state.obstacles || []).includes(el.value);
   });
   const doors = form.querySelector(`input[name="doors"][value="${state.doors}"]`);
   if (doors) doors.checked = true;
   if (state.finish && form.finish) form.finish.value = state.finish;
+  if (form.bicolor) form.bicolor.checked = Boolean(state.bicolor);
+  if (state.acabadoInterior && form.acabadoInterior) form.acabadoInterior.value = state.acabadoInterior;
+  if (state.tirador && form.tirador) form.tirador.value = state.tirador;
   if (typeof state.includePrompt === "boolean") form.includePrompt.checked = state.includePrompt;
 }
 
 function saveDraft(state) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  const { despiece, ...draft } = state;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
 }
 
 function loadDraft() {
@@ -71,6 +113,55 @@ function loadDraft() {
 
 function draftHasMeasures(state) {
   return Boolean(state && state.width && state.height && state.depth);
+}
+
+export function buildShareUrl(state) {
+  const params = new URLSearchParams();
+  params.set("t", state.category || "");
+  params.set("e", state.fit || "");
+  params.set("w", state.width || "");
+  params.set("h", state.height || "");
+  if (state.techoInclinado && state.altoMenor) params.set("hm", state.altoMenor);
+  params.set("d", state.depth || "");
+  params.set("c", state.bodies || "");
+  params.set("b", state.shelves || "");
+  params.set("cj", state.drawers || "");
+  params.set("br", state.rods || "");
+  params.set("p", state.doors || "");
+  params.set("ac", state.finish || "");
+  params.set("aci", state.acabadoInterior || state.finish || "");
+  params.set("tr", state.tirador || "");
+  params.set("obs", (state.obstacles || []).join(","));
+  params.set("ia", state.includePrompt ? "1" : "0");
+  return `${window.location.origin}${window.location.pathname}#cfg=${params.toString()}`;
+}
+
+function readShareHash() {
+  const hash = window.location.hash || "";
+  if (!hash.startsWith("#cfg=")) return null;
+  const params = new URLSearchParams(hash.slice(5));
+  const finish = params.get("ac") || "";
+  const interior = params.get("aci") || finish;
+  return {
+    category: params.get("t") || "",
+    fit: params.get("e") || "empotrado",
+    width: params.get("w") || "",
+    height: params.get("h") || "",
+    altoMenor: params.get("hm") || "",
+    techoInclinado: Boolean(params.get("hm")),
+    depth: params.get("d") || "",
+    bodies: params.get("c") || "2",
+    shelves: params.get("b") || "0",
+    drawers: params.get("cj") || "0",
+    rods: params.get("br") || "0",
+    doors: params.get("p") || "abatibles",
+    finish,
+    bicolor: Boolean(interior && finish && interior !== finish),
+    acabadoInterior: interior,
+    tirador: params.get("tr") || "unero",
+    obstacles: (params.get("obs") || "").split(",").filter(Boolean),
+    includePrompt: params.get("ia") !== "0",
+  };
 }
 
 const STEP_COPY = [
@@ -86,22 +177,149 @@ function renderSummary(host, state) {
     host.textContent = "Completa las medidas para ver el resumen de la ficha.";
     return;
   }
-  host.textContent = `${state.category} · ${state.width} × ${state.height} × ${state.depth} cm · ${state.doors} · ${state.finishName || "acabado pendiente"}`;
+  const alto = state.techoInclinado && state.altoMenor ? `${state.height}/${state.altoMenor}` : state.height;
+  const acabado = state.bicolor
+    ? `${state.finishName || "acabado pendiente"} / interior ${state.acabadoInteriorName || state.acabadoInterior}`
+    : state.finishName || "acabado pendiente";
+  host.innerHTML = `${state.category} · ${state.width} × ${alto} × ${state.depth} cm · ${state.doors} · ${acabado}<span class="despiece-badge">${state.despiece?.line || ""}</span>`;
 }
 
-function renderValidation(host, result) {
+function renderValidation(host, result, extra) {
   if (!host) return;
   const blocks = [];
   result.errors.forEach((text) => {
     blocks.push(`<p class="alert alert--warn">${text}</p>`);
   });
+  extra.errors.forEach((text) => {
+    blocks.push(`<p class="alert alert--warn">${text}</p>`);
+  });
   result.warnings.forEach((text) => {
     blocks.push(`<p class="alert">${text}</p>`);
   });
-  if (result.ok && result.errors.length === 0) {
+  extra.warnings.forEach((text) => {
+    blocks.push(`<p class="alert">${text}</p>`);
+  });
+  if (result.ok && extra.errors.length === 0) {
     blocks.unshift('<p class="alert alert--ok">Medidas listas para la ficha preliminar. El taller hará la medición oficial.</p>');
   }
   host.innerHTML = blocks.join("");
+}
+
+function workshopChecks(state) {
+  const errors = [];
+  const warnings = [];
+  const despiece = state.despiece || computeDespiece(state);
+  if (state.width && state.height && state.depth && despiece.luzUtilCuerpoCm < 24) {
+    errors.push(
+      `Luz útil interior ${despiece.luzUtilCuerpoCm} cm: queda por debajo de 24 cm. Reduce cuerpos o regletas antes de enviar.`
+    );
+  }
+  const alto = Number(state.height);
+  const cajones = Number(state.drawers) || 0;
+  if (alto && cajones * 22 > alto - 15) {
+    warnings.push("Hay más cajones de los que caben en el alto útil. Reduce cajones o aumenta la altura.");
+  }
+  if (state.techoInclinado && state.altoMenor && Number(state.altoMenor) >= alto) {
+    errors.push("El alto menor del techo inclinado debe ser inferior al alto.");
+  }
+  return { errors, warnings, blocked: errors.length > 0 };
+}
+
+function ensureExtraFields(form, config) {
+  const step2 = form.querySelector('[data-step="2"]');
+  const step3 = form.querySelector('[data-step="3"]');
+  const step4 = form.querySelector('[data-step="4"]');
+
+  if (step2 && !form.techoInclinado) {
+    const wrap = document.createElement("div");
+    wrap.className = "field field--conditional";
+    wrap.innerHTML = `
+      <label class="check"><input type="checkbox" name="techoInclinado" id="techoInclinado" /> Techo inclinado</label>
+      <div class="field" data-alto-menor hidden>
+        <label for="altoMenor">Alto menor (cm)</label>
+        <input id="altoMenor" name="altoMenor" type="number" min="15" max="400" step="1" />
+      </div>`;
+    step2.append(wrap);
+  }
+
+  if (step3 && !form.tirador) {
+    const tirador = document.createElement("div");
+    tirador.className = "field field--conditional";
+    tirador.dataset.tiradorField = "";
+    tirador.innerHTML = `<label for="tirador">Tirador</label><select id="tirador" name="tirador">${TIRADORES.map((item) => `<option value="${item.id}">${item.label}</option>`).join("")}</select>`;
+    step3.append(tirador);
+
+    const bicolor = document.createElement("div");
+    bicolor.className = "field field--conditional";
+    bicolor.innerHTML = `
+      <label class="check"><input type="checkbox" name="bicolor" id="bicolor" /> Combinar distinto acabado en interior</label>
+      <div class="field" data-acabado-interior hidden>
+        <label for="acabadoInterior">Acabado interior</label>
+        <select id="acabadoInterior" name="acabadoInterior"></select>
+      </div>`;
+    step3.append(bicolor);
+    const interiorSelect = bicolor.querySelector("#acabadoInterior");
+    (config.woodFinishes || []).forEach((finish) => {
+      const option = document.createElement("option");
+      option.value = finish.id;
+      option.textContent = finish.name;
+      interiorSelect.append(option);
+    });
+  }
+
+  if (step4 && !form.querySelector("#hole-photo-input")) {
+    const box = document.createElement("div");
+    box.className = "hole-photo-box";
+    box.innerHTML = `
+      <label for="hole-photo-input">Foto del hueco (solo en este navegador)</label>
+      <input type="file" accept="image/*" id="hole-photo-input" />
+      <p class="hole-photo-box__hint">La foto no se sube. Si puedes, hazla vertical de suelo a techo, con el rodapié a la vista.</p>
+      <div data-hole-photo-preview hidden></div>`;
+    step4.append(box);
+  }
+}
+
+function syncConditionalFields(form) {
+  const altoWrap = form.querySelector("[data-alto-menor]");
+  if (altoWrap) altoWrap.hidden = !form.techoInclinado?.checked;
+  const interiorWrap = form.querySelector("[data-acabado-interior]");
+  if (interiorWrap) interiorWrap.hidden = !form.bicolor?.checked;
+  const doors = form.querySelector('input[name="doors"]:checked')?.value || "abatibles";
+  const tiradorField = form.querySelector("[data-tirador-field]");
+  if (tiradorField && form.tirador) {
+    const open = doors === "abierto";
+    tiradorField.hidden = open;
+    form.tirador.disabled = open;
+  }
+}
+
+function renderPhotoPreview(form) {
+  const preview = form.querySelector("[data-hole-photo-preview]");
+  if (!preview) return;
+  const photo = window.__crealoHolePhoto;
+  if (!photo?.dataUrl) {
+    preview.hidden = true;
+    preview.replaceChildren();
+    return;
+  }
+  preview.hidden = false;
+  preview.innerHTML = `<img src="${photo.dataUrl}" alt="Foto del hueco" /><button type="button" class="btn btn--ghost btn--compact" data-clear-hole-photo>Quitar foto</button>`;
+}
+
+async function resizeHolePhoto(file) {
+  const bitmap = await createImageBitmap(file);
+  const originalWidth = bitmap.width;
+  const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, width, height);
+  bitmap.close?.();
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+  window.__crealoHolePhoto = { dataUrl, width, height };
+  return originalWidth;
 }
 
 export function initConfigurator(config) {
@@ -120,7 +338,8 @@ export function initConfigurator(config) {
   const labels = [...form.querySelectorAll("[data-step-labels] li")];
   let step = 1;
   let lastSvg = "";
-  const savedDraft = loadDraft();
+  const shared = readShareHash();
+  const savedDraft = shared || loadDraft();
 
   (config.categories || []).forEach((name, index) => {
     const label = document.createElement("label");
@@ -134,6 +353,8 @@ export function initConfigurator(config) {
     option.textContent = finish.name;
     finishSelect.append(option);
   });
+
+  ensureExtraFields(form, config);
 
   TEMPLATES.forEach((tpl) => {
     const btn = document.createElement("button");
@@ -149,7 +370,8 @@ export function initConfigurator(config) {
   });
 
   applyState(form, savedDraft);
-  if (draftBanner && draftHasMeasures(savedDraft)) {
+  syncConditionalFields(form);
+  if (draftBanner && !shared && draftHasMeasures(savedDraft)) {
     draftBanner.classList.remove("hidden");
   }
 
@@ -170,14 +392,16 @@ export function initConfigurator(config) {
   }
 
   function refresh() {
+    syncConditionalFields(form);
     const state = readState(form, config);
     saveDraft(state);
     const result = validateDraft(state);
-    renderValidation(validationHost, result);
+    const extra = workshopChecks(state);
+    renderValidation(validationHost, result, extra);
     if (stepFeedback) {
-      if (step === 2 && !result.ok) {
+      if (step === 2 && (!result.ok || extra.errors.length)) {
         stepFeedback.hidden = false;
-        stepFeedback.innerHTML = result.errors
+        stepFeedback.innerHTML = [...result.errors, ...extra.errors]
           .map((text) => `<p class="alert alert--warn">${text}</p>`)
           .join("");
       } else {
@@ -189,24 +413,51 @@ export function initConfigurator(config) {
     renderSummary(summaryHost, state);
     const sendBtn = document.querySelector("[data-send-whatsapp]");
     const pngBtn = document.querySelector("[data-export-png]");
-    if (sendBtn) sendBtn.disabled = !result.ok;
+    const ready = result.ok && !extra.blocked;
+    if (sendBtn) sendBtn.disabled = !ready;
     if (pngBtn) pngBtn.disabled = !result.ok;
-    return { state, result };
+    return { state, result, extra };
   }
 
   form.addEventListener("input", refresh);
   form.addEventListener("change", refresh);
+
+  form.querySelector("#hole-photo-input")?.addEventListener("change", async (event) => {
+    const file = event.target.files?.[0];
+    const hint = form.querySelector(".hole-photo-box__hint");
+    if (!file) return;
+    try {
+      const originalWidth = await resizeHolePhoto(file);
+      renderPhotoPreview(form);
+      if (hint) {
+        hint.textContent =
+          originalWidth < 700
+            ? "La foto es estrecha. Recomendamos una foto vertical de suelo a techo donde se vea el rodapié."
+            : "Foto guardada solo en este navegador. No se sube a ningún servidor.";
+      }
+    } catch {
+      if (hint) hint.textContent = "No se pudo leer la imagen. Prueba con otra foto.";
+    }
+  });
+
+  form.addEventListener("click", (event) => {
+    if (!event.target.closest("[data-clear-hole-photo]")) return;
+    window.__crealoHolePhoto = null;
+    const input = form.querySelector("#hole-photo-input");
+    if (input) input.value = "";
+    renderPhotoPreview(form);
+  });
 
   form.querySelector("[data-prev]").addEventListener("click", () => {
     showStep(step - 1);
     refresh();
   });
   form.querySelector("[data-next]").addEventListener("click", () => {
-    const { result } = refresh();
-    if (step === 2 && !result.ok) {
+    const { result, extra } = refresh();
+    if (step === 2 && (!result.ok || extra.errors.length)) {
       if (stepFeedback) {
         stepFeedback.hidden = false;
-        stepFeedback.innerHTML = result.errors
+        stepFeedback.innerHTML = [...result.errors, ...extra.errors]
           .map((text) => `<p class="alert alert--warn">${text}</p>`)
           .join("");
       }
@@ -235,6 +486,7 @@ export function initConfigurator(config) {
 
   draftBanner?.querySelector("[data-draft-reset]")?.addEventListener("click", () => {
     localStorage.removeItem(STORAGE_KEY);
+    window.__crealoHolePhoto = null;
     form.reset();
     applyState(form, {
       category: config.categories?.[0] || "",
@@ -244,21 +496,29 @@ export function initConfigurator(config) {
       shelves: 3,
       drawers: 0,
       rods: 1,
+      tirador: "unero",
       includePrompt: true,
     });
+    renderPhotoPreview(form);
     draftBanner.classList.add("hidden");
     showStep(1);
     refresh();
   });
 
-  showStep(1);
+  showStep(shared ? 4 : 1);
   refresh();
+  if (shared) document.getElementById("disenador")?.scrollIntoView({ behavior: "smooth" });
 
   return {
     getState: () => readState(form, config),
     getSvg: () => lastSvg || renderFurnitureSvg(readState(form, config), config.legalDisclaimerPlano),
     getIncludePrompt: () => form.includePrompt.checked,
     refresh,
-    validate: () => validateDraft(readState(form, config)),
+    validate: () => {
+      const state = readState(form, config);
+      const result = validateDraft(state);
+      const extra = workshopChecks(state);
+      return { ...result, ok: result.ok && !extra.blocked, errors: [...result.errors, ...extra.errors], warnings: [...result.warnings, ...extra.warnings] };
+    },
   };
 }
