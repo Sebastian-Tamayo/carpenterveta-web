@@ -533,34 +533,65 @@ function ensureSimpleModeUi(form) {
   }
 }
 
+function setCountField(input, value) {
+  if (!input) return;
+  const next = Math.max(0, Number(value) || 0);
+  const max = Number(input.max);
+  if (Number.isFinite(max) && next > max) input.max = String(next);
+  input.value = String(next);
+}
+
 function renderInteriorProfiles(form) {
   const host = form.querySelector(".interior-quick-profiles");
   const list = host?.querySelector("[data-profile-list]");
   if (!host || !list) return;
   const category = form.querySelector('input[name="category"]:checked')?.value || "";
   const profiles = interiorProfiles(category, form.bodies?.value);
+  const signature = `${category}|${form.bodies?.value || ""}|${profiles.map((profile) => profile.id).join(",")}`;
+  if (list.dataset.signature !== signature) {
+    list.dataset.signature = signature;
+    list.innerHTML = profiles
+      .map(
+        (profile) =>
+          `<button type="button" class="interior-quick-profiles__btn" data-interior-profile="${profile.id}">${profile.label}</button>`
+      )
+      .join("");
+  }
   const active = host.dataset.activeProfile || "";
-  list.innerHTML = profiles
-    .map(
-      (profile) =>
-        `<button type="button" class="interior-quick-profiles__btn${profile.id === active ? " is-active" : ""}" data-interior-profile="${profile.id}">${profile.label}</button>`
-    )
-    .join("");
+  list.querySelectorAll("[data-interior-profile]").forEach((btn) => {
+    btn.classList.toggle("is-active", btn.getAttribute("data-interior-profile") === active);
+  });
 }
 
 function applyInteriorProfile(form, profileId) {
   const category = form.querySelector('input[name="category"]:checked')?.value || "";
   const profile = interiorProfiles(category, form.bodies?.value).find((item) => item.id === profileId);
-  if (!profile) return;
-  if (form.shelves) form.shelves.value = String(profile.baldas);
-  if (form.drawers) form.drawers.value = String(profile.cajones);
-  if (form.rods) form.rods.value = String(profile.barras);
+  if (!profile) return false;
+  setCountField(form.shelves, profile.baldas);
+  setCountField(form.drawers, profile.cajones);
+  setCountField(form.rods, profile.barras);
   if (profile.doors) {
     const doors = form.querySelector(`input[name="doors"][value="${profile.doors}"]`);
     if (doors) doors.checked = true;
   }
   const host = form.querySelector(".interior-quick-profiles");
-  if (host) host.dataset.activeProfile = profile.id;
+  if (host) {
+    host.dataset.activeProfile = profile.id;
+    host.dataset.profileBodies = String(form.bodies?.value || "");
+    host.dataset.profileCategory = category;
+  }
+  return true;
+}
+
+function syncActiveInteriorProfile(form) {
+  const host = form.querySelector(".interior-quick-profiles");
+  const profileId = host?.dataset.activeProfile;
+  if (!profileId) return;
+  const category = form.querySelector('input[name="category"]:checked')?.value || "";
+  const bodies = String(form.bodies?.value || "");
+  if (host.dataset.profileBodies !== bodies || host.dataset.profileCategory !== category) {
+    applyInteriorProfile(form, profileId);
+  }
 }
 
 function shareHasCustomMeasure(state) {
@@ -715,6 +746,7 @@ export function initConfigurator(config) {
       if (suggested != null && form.bodies) form.bodies.value = String(suggested);
     }
     syncConditionalFields(form);
+    syncActiveInteriorProfile(form);
     renderInteriorProfiles(form);
     const state = readState(form, config);
     state.userTouchedBays = userTouchedBays;
@@ -871,8 +903,15 @@ export function initConfigurator(config) {
   form.addEventListener("click", (event) => {
     const profileBtn = event.target.closest("[data-interior-profile]");
     if (!profileBtn) return;
+    event.preventDefault();
     applyInteriorProfile(form, profileBtn.getAttribute("data-interior-profile"));
     refresh();
+  });
+
+  form.addEventListener("input", (event) => {
+    if (!["shelves", "drawers", "rods"].includes(event.target?.name)) return;
+    const host = form.querySelector(".interior-quick-profiles");
+    if (host) delete host.dataset.activeProfile;
   });
 
   form.addEventListener("input", refresh);
