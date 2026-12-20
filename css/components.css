@@ -231,6 +231,11 @@
   height: auto;
   background: var(--surface);
   border: 1px solid var(--line);
+  overflow: visible;
+}
+
+.viewer-panel svg text {
+  paint-order: stroke;
 }
 
 .cad-toolbar {
@@ -604,6 +609,107 @@
   .swatch-grid,
   .dims,
   .reel-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.three-point-helper,
+.variants-bar,
+.hardware-summary,
+.express-lead-card {
+  margin-top: 0.9rem;
+  padding: 0.85rem 0.9rem;
+  background: #f2ece1;
+  border: 1px solid rgba(35, 31, 29, 0.14);
+  color: #231f1d;
+}
+
+.three-point-helper summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.three-point-helper__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin: 0.7rem 0;
+}
+
+.three-point-helper label {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.82rem;
+}
+
+.three-point-helper input,
+.express-lead-card input,
+.express-lead-card select,
+.express-lead-card textarea {
+  width: 100%;
+  min-height: 2.3rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid rgba(35, 31, 29, 0.28);
+  background: #faf7f2;
+  color: #231f1d;
+  font: inherit;
+}
+
+.variants-bar {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.variants-bar__slot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.variants-bar button,
+.btn-csv,
+.btn-compare-wa,
+.lighting-toggle {
+  border: 1px solid rgba(35, 31, 29, 0.28);
+  background: #faf7f2;
+  color: #231f1d;
+  border-radius: 999px;
+  padding: 0.28rem 0.7rem;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.btn-csv,
+.btn-compare-wa {
+  border-radius: 0;
+  min-height: 2.4rem;
+  padding: 0.4rem 0.8rem;
+}
+
+.hardware-summary p {
+  margin: 0.35rem 0 0;
+  color: #3d5a45;
+}
+
+.lighting-toggle {
+  margin: 0.8rem 0 0;
+}
+
+[data-lighting="warm"] .swatch__chip,
+#croquis[data-lighting="warm"] svg {
+  filter: sepia(0.22) saturate(1.12) brightness(0.96);
+}
+
+.express-lead-card__form {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.8rem;
+}
+
+@media (max-width: 760px) {
+  .three-point-helper__grid {
     grid-template-columns: 1fr;
   }
 }

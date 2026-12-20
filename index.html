@@ -131,7 +131,8 @@
           <p class="section__lead">
             Acabados de referencia. El tono real se confirma en taller con muestra física.
           </p>
-          <div class="swatch-grid" data-finishes></div>
+          <button class="lighting-toggle" type="button" data-lighting-toggle>Luz natural de día</button>
+          <div class="swatch-grid" data-finishes data-lighting="day"></div>
         </div>
       </section>
 
@@ -318,7 +319,7 @@
               </div>
             </form>
 
-            <aside class="viewer-panel" id="croquis">
+            <aside class="viewer-panel" id="croquis" data-lighting="day">
               <h3>Alzado y planta</h3>
               <p class="config-summary" data-config-summary>Completa las medidas para ver el resumen de la ficha.</p>
               <div data-svg-host></div>
@@ -372,6 +373,35 @@
               <p>Territorio nacional. Los proyectos a medida incluyen visita técnica en tu domicilio.</p>
             </details>
           </div>
+        </div>
+      </section>
+
+      <section class="section section--alt" id="express-inquiry" aria-labelledby="express-title">
+        <div class="wrap">
+          <article class="express-lead-card">
+            <span class="section__eyebrow">Consulta Express</span>
+            <h2 class="section__title" id="express-title">Cuéntanos el hueco en un minuto.</h2>
+            <p class="section__lead">Elige tipología y acabado, indica el ancho y envíanos la foto por WhatsApp.</p>
+            <form class="express-lead-card__form" data-express-form>
+              <div class="field">
+                <label for="express-category">Tipo de mueble</label>
+                <select id="express-category" name="category" data-express-category></select>
+              </div>
+              <div class="field">
+                <label for="express-finish">Acabado</label>
+                <select id="express-finish" name="finish" data-express-finish></select>
+              </div>
+              <div class="field">
+                <label for="express-width">Ancho aproximado (cm)</label>
+                <input id="express-width" name="width" type="number" min="20" max="600" step="1" />
+              </div>
+              <div class="field">
+                <label for="express-note">Nota</label>
+                <textarea id="express-note" name="note" rows="3"></textarea>
+              </div>
+              <button class="btn" type="submit">Enviar consulta por WhatsApp</button>
+            </form>
+          </article>
         </div>
       </section>
 

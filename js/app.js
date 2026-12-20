@@ -47,6 +47,7 @@ function fillFinishes(finishes) {
     item.className = "swatch";
     const surface = finish.surfaceType || "wood";
     item.dataset.surface = surface;
+    item.dataset.lighting = document.querySelector("[data-finishes]")?.dataset.lighting || "day";
     item.innerHTML = `<span class="swatch__chip" data-surface="${surface}" style="background:${finish.hex}"></span><div><strong>${finish.name}</strong><span>${finish.touchNote || ""}</span></div>`;
     host.append(item);
   });
@@ -123,6 +124,56 @@ function bindContacts(config) {
   });
 }
 
+function bindLighting() {
+  const toggle = document.querySelector("[data-lighting-toggle]");
+  if (!toggle) return;
+  const apply = (mode) => {
+    document.querySelectorAll("[data-finishes], [data-finishes] .swatch, #croquis").forEach((node) => {
+      node.dataset.lighting = mode;
+    });
+    toggle.textContent = mode === "warm" ? "Luz cálida tarde (2700K)" : "Luz natural de día";
+    toggle.setAttribute("aria-pressed", String(mode === "warm"));
+  };
+  apply("day");
+  toggle.addEventListener("click", () => {
+    const next = toggle.getAttribute("aria-pressed") === "true" ? "day" : "warm";
+    apply(next);
+  });
+}
+
+function fillExpress(config) {
+  const form = document.querySelector("[data-express-form]");
+  if (!form) return;
+  const category = form.querySelector("[data-express-category]");
+  const finish = form.querySelector("[data-express-finish]");
+  (config.categories || []).forEach((name) => {
+    const option = document.createElement("option");
+    option.value = name;
+    option.textContent = name;
+    category.append(option);
+  });
+  (config.woodFinishes || []).forEach((item) => {
+    const option = document.createElement("option");
+    option.value = item.name;
+    option.textContent = item.name;
+    finish.append(option);
+  });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const note = form.note.value.trim();
+    const lines = [
+      "Hola, quiero una consulta express de mueble a medida.",
+      `Tipología: ${category.value}`,
+      `Acabado: ${finish.value}`,
+      `Ancho aproximado: ${form.width.value || "pendiente"} cm`,
+      note ? `Nota: ${note}` : "",
+      "Adjunto foto del hueco.",
+    ].filter(Boolean);
+    const href = whatsappHref("34652391831", lines.join("\n"));
+    if (href) window.open(href, "_blank", "noopener,noreferrer");
+  });
+}
+
 function bindNav() {
   const toggle = document.querySelector("[data-nav-toggle]");
   const nav = document.querySelector("[data-nav]");
@@ -157,6 +208,8 @@ async function main() {
   bindContacts(config);
   fillCategories(config.categories);
   fillFinishes(config.woodFinishes);
+  bindLighting();
+  fillExpress(config);
   fillPresets(config.workshopPresets);
   initBeforeAfter(config.portfolioBeforeAfter);
   initInstaEmbeds(config.socials?.featuredReels);

@@ -1,4 +1,4 @@
-import { calculateCabinetMetrics } from "./carpentry-validator.js";
+import { calculateCabinetMetrics, calculateWorkshopSpecs } from "./carpentry-validator.js";
 import { buildShareUrl, computeDespiece } from "./configurator.js";
 
 function digits(e164) {
@@ -15,6 +15,18 @@ export function whatsappHref(e164, text) {
   if (!phone) return "";
   const base = `https://wa.me/${phone}`;
   return text ? `${base}?text=${encodeURIComponent(text)}` : base;
+}
+
+function hardwareLine(state) {
+  const specs = state.specs || calculateWorkshopSpecs(state);
+  return `Herrajes: ${specs.totalBisagras} bisagras · ${specs.guiasCajon} guías de cajón · trasera ${specs.traseraMm} mm`;
+}
+
+function desplomeLine(state) {
+  const dw = Number(state.desplomeAnchoCm) || 0;
+  const dh = Number(state.desplomeAltoCm) || 0;
+  if (dw <= 0 && dh <= 0) return "";
+  return `Desplome: ancho ${dw} cm · alto ${dh} cm`;
 }
 
 function tiradorLabel(id) {
@@ -46,6 +58,9 @@ export function buildOrderMessage(state, config, includePrompt) {
     `Puertas: ${state.doors}`,
     `Acabado: ${acabado}`,
     `Tirador: ${tiradorLabel(state.tirador)}`,
+    hardwareLine(state),
+    `Acceso de montaje: ${state.accesoMontaje || "estandar"}`,
+    desplomeLine(state),
     "",
     "Adjunta la lámina PNG y, si quieres una recreación con IA, la foto original del hueco.",
     `Abrir diseño editable: ${buildShareUrl(state)}`,
@@ -60,7 +75,7 @@ export function buildOrderMessage(state, config, includePrompt) {
     );
   }
 
-  return lines.join("\n");
+  return lines.filter((line, index, all) => line !== "" || all[index - 1] !== "").join("\n");
 }
 
 function loadImage(src) {
@@ -141,6 +156,9 @@ export async function exportSvgPng(svgMarkup, filename = "crealo-ficha-taller.pn
     state ? `Acabado exterior: ${state.finishName || state.finish || ""}` : "",
     state ? `Acabado interior: ${state.acabadoInteriorName || state.finishName || ""}` : "",
     state ? `Tirador: ${tiradorLabel(state.tirador)}` : "",
+    state ? hardwareLine(state) : "",
+    state ? `Acceso: ${state.accesoMontaje || "estandar"}` : "",
+    state ? desplomeLine(state) : "",
   ].filter(Boolean);
   detail.forEach((line) => {
     wrapText(ctx, line, 452).forEach((part) => {
@@ -186,9 +204,63 @@ export async function exportSvgPng(svgMarkup, filename = "crealo-ficha-taller.pn
   download();
 }
 
+function csvCell(value) {
+  const text = String(value ?? "");
+  return /[;"\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+export function buildCutlistCsv(state) {
+  const specs = state.specs || calculateWorkshopSpecs(state);
+  const header = ["Pieza", "Cantidad", "Largo cm", "Ancho cm", "Espesor mm", "Notas"];
+  const rows = (specs.cutlistRows || []).map((row) =>
+    [row.pieza, row.cantidad, row.largoCm, row.anchoCm, row.espesorMm, row.notas].map(csvCell).join(";")
+  );
+  return `\uFEFF${[header.join(";"), ...rows].join("\n")}\n`;
+}
+
+function downloadCsv(state) {
+  const blob = new Blob([buildCutlistCsv(state)], { type: "text/csv;charset=utf-8" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "crealo-predespiece-orientativo.csv";
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+function savedVariants() {
+  try {
+    const data = JSON.parse(localStorage.getItem("crealo-saved-variants") || "{}") || {};
+    return ["A", "B", "C"].map((slot) => data[slot]).filter((item) => item?.url);
+  } catch {
+    return [];
+  }
+}
+
+function ensureExportButtons() {
+  const actions = document.querySelector(".viewer-actions");
+  if (!actions) return;
+  if (!actions.querySelector(".btn-csv")) {
+    const csv = document.createElement("button");
+    csv.type = "button";
+    csv.className = "btn btn--ghost btn-csv";
+    csv.textContent = "Pre-despiece taller (.csv)";
+    actions.append(csv);
+  }
+  if (!actions.querySelector(".btn-compare-wa")) {
+    const compare = document.createElement("button");
+    compare.type = "button";
+    compare.className = "btn btn--ghost btn-compare-wa";
+    compare.textContent = "Comparar variantes por WhatsApp";
+    actions.append(compare);
+  }
+}
+
 export function bindExportActions({ getState, getConfig, getSvg, getIncludePrompt, validate }) {
+  ensureExportButtons();
   const pngBtn = document.querySelector("[data-export-png]");
   const waBtn = document.querySelector("[data-send-whatsapp]");
+  const csvBtn = document.querySelector(".btn-csv");
+  const compareBtn = document.querySelector(".btn-compare-wa");
   const status = document.querySelector("[data-send-status]");
 
   const setStatus = (text) => {
@@ -224,5 +296,46 @@ export function bindExportActions({ getState, getConfig, getSvg, getIncludePromp
     }
     window.open(href, "_blank", "noopener,noreferrer");
     setStatus("Se abrió WhatsApp. Adjunta la foto original del hueco y, si puedes, el PNG del croquis.");
+  });
+
+  const syncCompare = () => {
+    if (!compareBtn) return;
+    compareBtn.hidden = savedVariants().length < 2;
+  };
+  syncCompare();
+  const initial = validate?.();
+  if (csvBtn) csvBtn.disabled = Boolean(initial && !initial.ok);
+
+  csvBtn?.addEventListener("click", () => {
+    const result = validate?.();
+    if (result && !result.ok) {
+      csvBtn.disabled = true;
+      setStatus("Completa las medidas antes de descargar el pre-despiece.");
+      return;
+    }
+    downloadCsv(getState());
+    setStatus("CSV descargado. Ábrelo en Excel con separador punto y coma.");
+    syncCompare();
+  });
+
+  compareBtn?.addEventListener("click", () => {
+    const variants = savedVariants();
+    if (variants.length < 2) {
+      syncCompare();
+      return;
+    }
+    const lines = ["Hola, quiero comparar estas variantes del mueble:", ""];
+    variants.forEach((item, index) => {
+      const state = item.state || {};
+      lines.push(`Opción ${index + 1}: ${state.category || "mueble"} · ${state.width} × ${state.height} × ${state.depth} cm`);
+      lines.push(item.url);
+      lines.push("");
+    });
+    const href = whatsappHref("34652391831", lines.join("\n"));
+    if (href) window.open(href, "_blank", "noopener,noreferrer");
+  });
+
+  document.querySelector(".variants-bar")?.addEventListener("click", () => {
+    window.setTimeout(syncCompare, 0);
   });
 }

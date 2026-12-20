@@ -1,8 +1,9 @@
-import { calculateCabinetMetrics, doorLeafCount } from "./carpentry-validator.js";
+import { calculateCabinetMetrics, calculateWorkshopSpecs, doorLeafCount } from "./carpentry-validator.js";
 
 const viewer = {
   mode: "interior",
   showScale: true,
+  showGuides: true,
   host: null,
   state: null,
   disclaimer: "",
@@ -27,7 +28,7 @@ function wrapDisclaimer(text, maxChars = 52) {
     }
   });
   if (current) lines.push(current);
-  return lines.slice(0, 3);
+  return lines.slice(0, 4);
 }
 
 function escapeXml(value) {
@@ -36,6 +37,10 @@ function escapeXml(value) {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+}
+
+function bodyWSafe(boxW, t, bodies) {
+  return Math.max(12, (boxW - 2 * t) / Math.max(1, bodies) - 12);
 }
 
 function hasValidMeasures(state) {
@@ -103,6 +108,8 @@ export function renderFurnitureSvg(state, disclaimer) {
   const leafCm = width / leaves;
   const mode = doors === "abierto" ? "interior" : viewer.mode;
   const showScale = viewer.showScale;
+  const showGuides = viewer.showGuides && mode === "interior";
+  const specs = calculateWorkshopSpecs({ ...state, bodies });
   const tirador = state.tirador || "unero";
   const altoMenor = num(state.altoMenor ?? state.heightMin, 0);
   const sloped = Boolean(state.techoInclinado || state.slopedCeiling || fit === "bajo-escalera");
@@ -180,6 +187,38 @@ export function renderFurnitureSvg(state, disclaimer) {
         drawing += `<path d="M${x + boxW / 2 - 7} ${dy + 3} h14" stroke="#9A5B25" stroke-width="1.4"/>`;
       }
     }
+    if (showGuides) {
+      const guide = `fill="none" stroke="#3D5A45" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.45"`;
+      const category = String(state.category || "").toLowerCase();
+      if (category.includes("salón") || category.includes("tv")) {
+        const tvW = width > 155 ? 145 : 123;
+        const tvH = width > 155 ? 83 : 71;
+        const gw = Math.min(boxW - 8, tvW * scale);
+        const gh = Math.min(boxH - plinth - 8, tvH * scale);
+        drawing += `<rect x="${x + (boxW - gw) / 2}" y="${y + 10}" width="${gw}" height="${gh}" ${guide}/>`;
+        drawing += `<text x="${x + boxW / 2}" y="${y + 10 + gh + 12}" text-anchor="middle" font-size="9" fill="#3D5A45">${width > 155 ? "TV 65\"" : "TV 55\""}</text>`;
+      }
+      if (rods > 0) {
+        const hangH = height - 7 >= 130 ? 130 : height - 7 >= 100 ? 100 : 0;
+        if (hangH) {
+          const gw = Math.min(bodyWSafe(boxW, t, bodies), 46 * scale);
+          const gh = hangH * scale;
+          const ry = y + t + (boxH - plinth) * 0.22;
+          drawing += `<rect x="${x + t + 8}" y="${ry}" width="${gw}" height="${Math.min(gh, floorY - plinth - ry - 4)}" ${guide}/>`;
+          drawing += `<text x="${x + t + 10}" y="${ry + 12}" font-size="8" fill="#3D5A45">${hangH === 130 ? "prenda 130" : "camisa 100 / hombro 46"}</text>`;
+        }
+      }
+      if (shelves > 0) {
+        const gapCm = (height - 7) / (shelves + 1);
+        if (gapCm >= 32) {
+          const aw = Math.min(32 * scale, boxW - 2 * t - 8);
+          const ah = Math.min(24 * scale, gapCm * scale - 4);
+          const sy = y + t + ((boxH - plinth - 2 * t) * 1) / (shelves + 1);
+          drawing += `<rect x="${x + t + 6}" y="${sy - ah}" width="${aw}" height="${ah}" ${guide}/>`;
+          drawing += `<text x="${x + t + 8}" y="${sy - 4}" font-size="8" fill="#3D5A45">A4 (32 cm)</text>`;
+        }
+      }
+    }
   } else {
     drawing += `<rect x="${x + joint}" y="${y + joint}" width="${boxW - 2 * joint}" height="${boxH - plinth - joint}" fill="${fill}" fill-opacity="0.82" stroke="#231F1D" stroke-width="1.2"/>`;
     const leafW = (boxW - 2 * joint) / leaves;
@@ -243,23 +282,21 @@ export function renderFurnitureSvg(state, disclaimer) {
   }
 
   const vbW = Math.max(420, x + boxW + 36);
-  const vbH = planY + planD + (drawers > 0 ? 120 : 108);
+  const planNoteY = planY + planD + (drawers > 0 ? Math.max(62, 45 * planScale + 18) : 20);
+  const cartelaTop = planNoteY + 22;
   const fecha = new Date().toLocaleDateString("es-ES");
   const altoTxt = sloped && altoMenor ? `${height}/${altoMenor}` : `${height}`;
   const acabado = state.bicolor
     ? `${state.finishName || "acabado"} / interior ${state.acabadoInteriorName || state.acabadoInterior || ""}`
     : state.finishName || "acabado pendiente";
   const cartela = [
-    `${state.category || "Mueble"} · ${width} × ${altoTxt} × ${depth} cm`,
+    state.category || "Mueble",
+    `${width} × ${altoTxt} × ${depth} cm`,
     acabado,
     fecha,
   ];
-  const disclaimerLines = wrapDisclaimer(disclaimer)
-    .map(
-      (line, index) =>
-        `<text x="20" y="${vbH - 36 + index * 11}" font-size="9" fill="#5c534c">${escapeXml(line)}</text>`
-    )
-    .join("");
+  const disclaimerLines = wrapDisclaimer(disclaimer, 46);
+  const vbH = cartelaTop + cartela.length * 14 + disclaimerLines.length * 13 + 16;
 
   const figure = showScale ? humanSilhouette(28, floorY, scale) : "";
   const title = mode === "frentes" ? "Alzado · frentes" : "Alzado · interior";
@@ -280,11 +317,19 @@ export function renderFurnitureSvg(state, disclaimer) {
   <text x="${x - 10}" y="${y + boxH / 2}" text-anchor="end" font-size="12" fill="#1C1917">${height} cm</text>
   <text x="20" y="${planY - 10}" font-family="Georgia, serif" font-size="13" fill="#231F1D">Mini-planta · fondo y apertura</text>
   ${plan}
-  <text x="${planX + planW / 2}" y="${planY + planD + (drawers > 0 ? 58 : 18)}" text-anchor="middle" font-size="12" fill="#1C1917">${planNote}</text>
-  <text x="20" y="${vbH - 68}" font-size="10" fill="#231F1D">${escapeXml(cartela[0])}</text>
-  <text x="20" y="${vbH - 56}" font-size="10" fill="#231F1D">${escapeXml(cartela[1])}</text>
-  <text x="20" y="${vbH - 44}" font-size="10" fill="#5c534c">${escapeXml(cartela[2])}</text>
-  ${disclaimerLines}
+  <text x="${planX + planW / 2}" y="${planNoteY}" text-anchor="middle" font-size="12" fill="#1C1917">${escapeXml(planNote)}</text>
+  ${cartela
+    .map(
+      (line, index) =>
+        `<text x="20" y="${cartelaTop + index * 14}" font-size="11" fill="#231F1D">${escapeXml(line)}</text>`
+    )
+    .join("")}
+  ${disclaimerLines
+    .map(
+      (line, index) =>
+        `<text x="20" y="${cartelaTop + cartela.length * 14 + 4 + index * 13}" font-size="9" fill="#5c534c">${escapeXml(line)}</text>`
+    )
+    .join("")}
 </svg>`;
 }
 
@@ -294,10 +339,13 @@ function toolbarMarkup(state) {
   const interiorActive = viewer.mode === "interior" ? " is-active" : "";
   const frontsActive = viewer.mode === "frentes" ? " is-active" : "";
   const scaleActive = viewer.showScale && hasValidMeasures(state) ? " is-active" : "";
+  const guidesOn = viewer.mode !== "frentes" && viewer.showGuides;
+  const guidesActive = guidesOn ? " is-active" : "";
   return `<div class="cad-toolbar" role="toolbar" aria-label="Vistas del croquis">
     <button type="button" class="cad-toolbar__btn${interiorActive}" data-cad-mode="interior">Interior</button>
     <button type="button" class="cad-toolbar__btn${frontsActive}" data-cad-mode="frentes" ${frontsDisabled ? "disabled" : ""}>Frentes</button>
     <button type="button" class="cad-toolbar__btn cad-toolbar__scale${scaleActive}" data-cad-scale aria-pressed="${viewer.showScale && hasValidMeasures(state)}">Escala 1,70 m</button>
+    <button type="button" class="cad-toolbar__btn${guidesActive}" data-cad-guides aria-pressed="${guidesOn}" ${viewer.mode === "frentes" ? "disabled" : ""}>Objetos guía</button>
   </div>`;
 }
 
@@ -306,11 +354,18 @@ function bindToolbar(host) {
     btn.addEventListener("click", () => {
       if (btn.disabled) return;
       viewer.mode = btn.getAttribute("data-cad-mode");
+      if (viewer.mode === "frentes") viewer.showGuides = false;
+      if (viewer.mode === "interior") viewer.showGuides = true;
       paint(host, viewer.state, viewer.disclaimer);
     });
   });
   host.querySelector("[data-cad-scale]")?.addEventListener("click", () => {
     viewer.showScale = !viewer.showScale;
+    paint(host, viewer.state, viewer.disclaimer);
+  });
+  host.querySelector("[data-cad-guides]")?.addEventListener("click", () => {
+    if (viewer.mode === "frentes") return;
+    viewer.showGuides = !viewer.showGuides;
     paint(host, viewer.state, viewer.disclaimer);
   });
 }

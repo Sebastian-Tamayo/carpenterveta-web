@@ -160,6 +160,10 @@ export function validateDraft(state) {
     );
   }
 
+  calculateWorkshopSpecs(state).avisos.forEach((text) => {
+    if (!warnings.includes(text)) warnings.push(text);
+  });
+
   return {
     ok: errors.length === 0,
     errors,
@@ -168,6 +172,136 @@ export function validateDraft(state) {
     minDepthCm: minDepth,
     thicknessMm: metrics.espesorMm,
     metrics,
+  };
+}
+
+function bodyCount(state) {
+  return Math.max(1, Number(state.cuerpos || state.bodies || state.bays || 1));
+}
+
+export function calculateWorkshopSpecs(state) {
+  const metrics = calculateCabinetMetrics({ ...state, bodies: bodyCount(state) });
+  const ancho = Number(state.width) || 0;
+  const alto = Number(state.height) || 0;
+  const fondo = Number(state.depth) || 0;
+  const numCuerpos = bodyCount(state);
+  const baldas = Math.max(0, Number(state.baldas || state.shelves || 0));
+  const barras = Math.max(0, Number(state.barras || state.rods || state.rails || 0));
+  const doors = state.doors || "abatibles";
+  const currentLeaves = Number(state.numHojas || state.hojas) || 0;
+  const numHojas =
+    doors === "abatibles"
+      ? Math.max(1, currentLeaves || Math.round(ancho / 50) || 1)
+      : doors === "correderas"
+        ? Math.max(2, currentLeaves || bodyCount(state))
+        : 0;
+  const altoHoja = Math.max(40, alto - 7);
+  const bisagrasPorHoja = altoHoja <= 100 ? 2 : altoHoja <= 165 ? 3 : altoHoja <= 220 ? 4 : 5;
+  const totalBisagras = doors === "abatibles" ? numHojas * bisagrasPorHoja : 0;
+  const guiasCajon = Math.max(0, Number(state.cajones || state.drawers || 0));
+  const traseraMm = 8;
+  const prendasColgadasAprox = barras > 0 ? Math.round(barras * metrics.luzUtilCuerpoCm * 0.32) : 0;
+  const librosLinealesAprox = baldas > 0 ? Math.round(((baldas * metrics.luzUtilCuerpoCm) / 100) * 28) : 0;
+  const espesorMm = metrics.espesorMm;
+  const cutlistRows = [
+    { pieza: "Costados exteriores", cantidad: 2, largoCm: alto, anchoCm: fondo, espesorMm, notas: "Laterales del mueble" },
+    {
+      pieza: "Divisorias interiores",
+      cantidad: Math.max(0, numCuerpos - 1),
+      largoCm: Number((alto - 7 - 2 * metrics.espesorCm).toFixed(1)),
+      anchoCm: Number((fondo - 2).toFixed(1)),
+      espesorMm,
+      notas: "Entre cuerpos",
+    },
+    {
+      pieza: "Tapas y bases por cuerpo",
+      cantidad: numCuerpos * 2,
+      largoCm: metrics.luzUtilCuerpoCm,
+      anchoCm: fondo,
+      espesorMm,
+      notas: "Tapa y base de cada cuerpo",
+    },
+    {
+      pieza: "Baldas regulables",
+      cantidad: baldas,
+      largoCm: Number((metrics.luzUtilCuerpoCm - 0.2).toFixed(1)),
+      anchoCm: Number((fondo - 4).toFixed(1)),
+      espesorMm,
+      notas: "Holgura de regulación",
+    },
+  ];
+  if (guiasCajon > 0) {
+    cutlistRows.push({
+      pieza: "Frentes de cajón",
+      cantidad: guiasCajon,
+      largoCm: metrics.luzUtilCuerpoCm,
+      anchoCm: 18,
+      espesorMm,
+      notas: "Alto orientativo de frente",
+    });
+  }
+  if (doors !== "abierto" && numHojas > 0) {
+    cutlistRows.push({
+      pieza: "Hojas de frente",
+      cantidad: numHojas,
+      largoCm: altoHoja,
+      anchoCm: Number((ancho / numHojas).toFixed(1)),
+      espesorMm,
+      notas: doors === "correderas" ? "Hoja corredera" : "Hoja abatible",
+    });
+  }
+  cutlistRows.push(
+    {
+      pieza: "Zócalo frontal",
+      cantidad: 1,
+      largoCm: Number((ancho - metrics.regletasCm).toFixed(1)),
+      anchoCm: 7,
+      espesorMm,
+      notas: "Zócalo de 7 cm",
+    },
+    {
+      pieza: "Trasera rígida",
+      cantidad: numCuerpos,
+      largoCm: Number((alto - 7).toFixed(1)),
+      anchoCm: Number((metrics.luzUtilCuerpoCm + 1.6).toFixed(1)),
+      espesorMm: traseraMm,
+      notas: "Trasera de 8 mm",
+    }
+  );
+
+  const avisos = [];
+  const desplomeAncho = Number(state.desplomeAnchoCm) || 0;
+  const desplomeAlto = Number(state.desplomeAltoCm) || 0;
+  if (desplomeAncho >= 1.5 || desplomeAlto >= 1.5) {
+    avisos.push(
+      `Desplome del hueco: ancho ${desplomeAncho.toFixed(1)} cm, alto ${desplomeAlto.toFixed(1)} cm. El taller ajustará regletas en la medición.`
+    );
+  }
+  if (state.accesoMontaje === "estrecho" && (alto > 230 || ancho > 220)) {
+    avisos.push("Acceso estrecho con mueble grande: conviene prever el montaje por piezas en vivienda.");
+  }
+  if (String(state.category || "").toLowerCase().includes("librer") && baldas > 0 && alto) {
+    const separacion = alto / (baldas + 1);
+    if (separacion < 33) {
+      avisos.push(
+        `Separación media entre baldas ${separacion.toFixed(1)} cm: para libros A4 conviene dejar 33-35 cm.`
+      );
+    }
+  }
+
+  return {
+    ...metrics,
+    numCuerpos,
+    numHojas,
+    altoHoja,
+    bisagrasPorHoja: doors === "abatibles" ? bisagrasPorHoja : 0,
+    totalBisagras,
+    guiasCajon,
+    traseraMm,
+    prendasColgadasAprox,
+    librosLinealesAprox,
+    cutlistRows,
+    avisos,
   };
 }
 

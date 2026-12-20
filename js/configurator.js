@@ -1,7 +1,8 @@
-import { calculateCabinetMetrics, validateDraft } from "./carpentry-validator.js";
+import { calculateCabinetMetrics, calculateWorkshopSpecs, validateDraft } from "./carpentry-validator.js";
 import { mountSvg, renderFurnitureSvg } from "./mueble2d-svg.js";
 
 const STORAGE_KEY = "crealo-config-draft";
+const VARIANTS_KEY = "crealo-saved-variants";
 
 const TEMPLATES = [
   { label: "Armario 2 puertas", width: 120, height: 240, depth: 60 },
@@ -81,9 +82,13 @@ export function readState(form, config) {
     acabadoInterior: interiorId,
     acabadoInteriorName: interior?.name || finish?.name || "",
     tirador: doors === "abierto" ? "" : form.tirador?.value || "unero",
+    accesoMontaje: form.accesoMontaje?.value || "estandar",
+    desplomeAnchoCm: Number(form.dataset.desplomeAncho || 0),
+    desplomeAltoCm: Number(form.dataset.desplomeAlto || 0),
     includePrompt: form.includePrompt.checked,
   };
   state.despiece = computeDespiece(state);
+  state.specs = calculateWorkshopSpecs(state);
   return state;
 }
 
@@ -106,11 +111,14 @@ function applyState(form, state) {
   if (form.bicolor) form.bicolor.checked = Boolean(state.bicolor);
   if (state.acabadoInterior && form.acabadoInterior) form.acabadoInterior.value = state.acabadoInterior;
   if (state.tirador && form.tirador) form.tirador.value = state.tirador;
+  if (form.accesoMontaje) form.accesoMontaje.value = state.accesoMontaje || "estandar";
+  form.dataset.desplomeAncho = String(state.desplomeAnchoCm || 0);
+  form.dataset.desplomeAlto = String(state.desplomeAltoCm || 0);
   if (typeof state.includePrompt === "boolean") form.includePrompt.checked = state.includePrompt;
 }
 
 function saveDraft(state) {
-  const { despiece, ...draft } = state;
+  const { despiece, specs, ...draft } = state;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
 }
 
@@ -144,6 +152,9 @@ export function buildShareUrl(state) {
   params.set("tr", state.tirador || "");
   params.set("obs", (state.obstacles || []).join(","));
   params.set("ia", state.includePrompt ? "1" : "0");
+  if (Number(state.desplomeAnchoCm) > 0) params.set("dw", String(state.desplomeAnchoCm));
+  if (Number(state.desplomeAltoCm) > 0) params.set("dh", String(state.desplomeAltoCm));
+  params.set("acc", state.accesoMontaje || "estandar");
   return `${window.location.origin}${window.location.pathname}#cfg=${params.toString()}`;
 }
 
@@ -172,7 +183,30 @@ function readShareHash() {
     tirador: params.get("tr") || "unero",
     obstacles: (params.get("obs") || "").split(",").filter(Boolean),
     includePrompt: params.get("ia") !== "0",
+    desplomeAnchoCm: Number(params.get("dw") || 0),
+    desplomeAltoCm: Number(params.get("dh") || 0),
+    accesoMontaje: params.get("acc") || "estandar",
   };
+}
+
+function measureStats(values) {
+  const nums = values.map(Number).filter((value) => Number.isFinite(value) && value > 0);
+  if (nums.length < 2) return null;
+  const min = Math.min(...nums);
+  const max = Math.max(...nums);
+  return { min, desplome: Number((max - min).toFixed(1)) };
+}
+
+function readVariants() {
+  try {
+    return JSON.parse(localStorage.getItem(VARIANTS_KEY) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+
+function writeVariants(variants) {
+  localStorage.setItem(VARIANTS_KEY, JSON.stringify(variants));
 }
 
 const STEP_COPY = [
@@ -215,6 +249,24 @@ function ensureExtraFields(form, config) {
   const step3 = form.querySelector('[data-step="3"]');
   const step4 = form.querySelector('[data-step="4"]');
 
+  if (step2 && !form.querySelector(".three-point-helper")) {
+    const helper = document.createElement("details");
+    helper.className = "three-point-helper";
+    helper.innerHTML = `
+      <summary>Medición en tres puntos</summary>
+      <div class="three-point-helper__grid">
+        <label>Ancho 1 <input type="number" step="0.1" data-ancho-punto /></label>
+        <label>Ancho 2 <input type="number" step="0.1" data-ancho-punto /></label>
+        <label>Ancho 3 <input type="number" step="0.1" data-ancho-punto /></label>
+        <label>Alto 1 <input type="number" step="0.1" data-alto-punto /></label>
+        <label>Alto 2 <input type="number" step="0.1" data-alto-punto /></label>
+        <label>Alto 3 <input type="number" step="0.1" data-alto-punto /></label>
+      </div>
+      <p data-three-point-readout>Introduce al menos dos anchos o dos altos.</p>
+      <button type="button" class="btn btn--ghost btn--compact" data-apply-min-measures>Aplicar cotas mínimas</button>`;
+    step2.append(helper);
+  }
+
   if (step2 && !form.techoInclinado) {
     const wrap = document.createElement("div");
     wrap.className = "field field--conditional";
@@ -250,6 +302,25 @@ function ensureExtraFields(form, config) {
       option.textContent = finish.name;
       interiorSelect.append(option);
     });
+  }
+
+  if (step4 && !form.accesoMontaje) {
+    const access = document.createElement("div");
+    access.className = "field";
+    access.innerHTML = `
+      <label for="accesoMontaje">Acceso de montaje</label>
+      <select id="accesoMontaje" name="accesoMontaje">
+        <option value="amplio">Amplio</option>
+        <option value="estandar" selected>Estándar</option>
+        <option value="estrecho">Estrecho</option>
+      </select>`;
+    step4.append(access);
+  }
+
+  if (step4 && !form.querySelector(".hardware-summary")) {
+    const hardware = document.createElement("div");
+    hardware.className = "hardware-summary";
+    step4.append(hardware);
   }
 
   if (step4 && !form.querySelector("#hole-photo-input")) {
@@ -398,12 +469,103 @@ export function initConfigurator(config) {
     }
     lastSvg = mountSvg(svgHost, state, config.legalDisclaimerPlano);
     renderSummary(summaryHost, state);
+    renderHardware(form, state);
+    renderVariants(form, config);
     const sendBtn = document.querySelector("[data-send-whatsapp]");
     const pngBtn = document.querySelector("[data-export-png]");
+    const csvBtn = document.querySelector(".btn-csv");
     if (sendBtn) sendBtn.disabled = !result.ok;
     if (pngBtn) pngBtn.disabled = !result.ok;
+    if (csvBtn) csvBtn.disabled = !result.ok;
     return { state, result };
   }
+
+  function renderHardware(formEl, state) {
+    const host = formEl.querySelector(".hardware-summary");
+    if (!host) return;
+    const specs = state.specs || calculateWorkshopSpecs(state);
+    host.innerHTML = `<strong>Herrajes orientativos</strong>
+      <p>${specs.totalBisagras} bisagras · ${specs.guiasCajon} pares de guías · trasera ${specs.traseraMm} mm</p>
+      <p>Prendas colgadas aprox.: ${specs.prendasColgadasAprox} · libros en línea aprox.: ${specs.librosLinealesAprox}</p>`;
+  }
+
+  function renderVariants(formEl, siteConfig) {
+    const panel = document.querySelector("#croquis");
+    if (!panel) return;
+    let bar = panel.querySelector(".variants-bar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.className = "variants-bar";
+      panel.append(bar);
+    }
+    const variants = readVariants();
+    bar.innerHTML = ["A", "B", "C"]
+      .map((slot) => {
+        const saved = variants[slot];
+        return `<div class="variants-bar__slot">
+          <strong>${slot}</strong>
+          <button type="button" data-save-variant="${slot}">Guardar</button>
+          <button type="button" data-load-variant="${slot}" ${saved ? "" : "disabled"}>Cargar</button>
+          <button type="button" data-clear-variant="${slot}" ${saved ? "" : "disabled"}>Vaciar</button>
+        </div>`;
+      })
+      .join("");
+    bar.querySelectorAll("[data-save-variant]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const slot = btn.getAttribute("data-save-variant");
+        const state = readState(formEl, siteConfig);
+        const next = readVariants();
+        next[slot] = { state, url: buildShareUrl(state) };
+        writeVariants(next);
+        renderVariants(formEl, siteConfig);
+      });
+    });
+    bar.querySelectorAll("[data-load-variant]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const saved = readVariants()[btn.getAttribute("data-load-variant")];
+        if (!saved?.state) return;
+        applyState(formEl, saved.state);
+        refresh();
+      });
+    });
+    bar.querySelectorAll("[data-clear-variant]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const next = readVariants();
+        delete next[btn.getAttribute("data-clear-variant")];
+        writeVariants(next);
+        renderVariants(formEl, siteConfig);
+      });
+    });
+  }
+
+  function updateThreePoint() {
+    const widths = [...form.querySelectorAll("[data-ancho-punto]")].map((input) => input.value);
+    const heights = [...form.querySelectorAll("[data-alto-punto]")].map((input) => input.value);
+    const widthStats = measureStats(widths);
+    const heightStats = measureStats(heights);
+    form.dataset.desplomeAncho = String(widthStats?.desplome || 0);
+    form.dataset.desplomeAlto = String(heightStats?.desplome || 0);
+    const readout = form.querySelector("[data-three-point-readout]");
+    if (readout) {
+      const parts = [];
+      if (widthStats) parts.push(`Ancho mínimo ${widthStats.min} cm · desplome ${widthStats.desplome} cm`);
+      if (heightStats) parts.push(`Alto mínimo ${heightStats.min} cm · desplome ${heightStats.desplome} cm`);
+      readout.textContent = parts.join(" · ") || "Introduce al menos dos anchos o dos altos.";
+    }
+  }
+
+  form.querySelector(".three-point-helper")?.addEventListener("input", () => {
+    updateThreePoint();
+    refresh();
+  });
+  form.querySelector("[data-apply-min-measures]")?.addEventListener("click", () => {
+    const widthStats = measureStats([...form.querySelectorAll("[data-ancho-punto]")].map((input) => input.value));
+    const heightStats = measureStats([...form.querySelectorAll("[data-alto-punto]")].map((input) => input.value));
+    if (widthStats) form.width.value = widthStats.min;
+    if (heightStats) form.height.value = heightStats.min;
+    updateThreePoint();
+    refresh();
+  });
 
   form.addEventListener("input", refresh);
   form.addEventListener("change", refresh);
