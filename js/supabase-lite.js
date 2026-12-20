@@ -103,15 +103,24 @@ export async function canvasToWebpBlob(source, maxSide = 1600, quality = 0.82) {
 
 export async function uploadStorageObject(bucket, path, blob) {
   if (!isSupabaseEnabled() || !bucket || !path || !blob) return null;
-  const result = await request(`/storage/v1/object/${bucket}/${path}`, {
+  const contentType = blob.type || "image/webp";
+  const uploaded = await request(`/storage/v1/object/${bucket}/${path}`, {
     method: "POST",
     headers: authHeaders({
-      "Content-Type": blob.type || "image/webp",
+      "Content-Type": contentType,
+    }, true),
+    body: blob,
+  });
+  if (uploaded) return path;
+  const replaced = await request(`/storage/v1/object/${bucket}/${path}`, {
+    method: "POST",
+    headers: authHeaders({
+      "Content-Type": contentType,
       "x-upsert": "true",
     }, true),
     body: blob,
   });
-  return result ? path : null;
+  return replaced ? path : null;
 }
 
 export function getPublicStorageUrl(bucket, path) {

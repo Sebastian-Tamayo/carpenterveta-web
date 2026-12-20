@@ -112,6 +112,15 @@ export function validateDraft(state) {
   if (state.obstacles?.includes("vigas")) {
     warnings.push("Hay vigas: el croquis no resuelve el recorte; lo define la medición.");
   }
+  const pasoLateral = Boolean(state.obstaculoPaso || state.obstacles?.includes("obstaculoPaso"));
+  if (
+    pasoLateral &&
+    (state.doors === "abatibles" || state.doors === "mixto" || Number(state.drawers) > 0)
+  ) {
+    warnings.push(
+      "Hay una puerta, ventana o radiador muy pegado al lateral: conviene prever una regleta lateral ampliada (4–6 cm) en el costado colindante, o valorar puertas correderas, para que las hojas y cajones abran libres sin tropezar con marcos de puerta, manillas de ventana o radiadores."
+    );
+  }
 
   if (width && height && depth && metrics.luzUtilCuerpoCm < 24) {
     errors.push(

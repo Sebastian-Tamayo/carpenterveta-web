@@ -352,9 +352,32 @@ h3 {
   }
 
   .config-layout .viewer-panel svg {
-    max-height: 26vh;
+    max-height: 22vh;
     width: 100%;
     height: auto;
+  }
+
+  .config-layout .viewer-panel {
+    max-height: 42vh;
+    overflow: auto;
+  }
+
+  .config-layout .viewer-panel h3,
+  .config-layout .viewer-panel .disclaimer,
+  .config-layout .viewer-panel [data-variants-accordion] {
+    display: none;
+  }
+
+  .config-panel,
+  .config-panel input,
+  .config-panel select,
+  .config-panel textarea,
+  .config-panel button,
+  .config-panel summary,
+  .measure-guide-box,
+  .lead-fields,
+  .viewer-actions {
+    scroll-margin-top: 44vh;
   }
 }
 

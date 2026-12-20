@@ -98,6 +98,7 @@ export function readState(form, config) {
     techoInclinado: Boolean(form.techoInclinado?.checked),
     altoMenor: form.techoInclinado?.checked ? cmFromDisplay(form.altoMenor?.value || "", unit) : "",
     obstacles: [...form.querySelectorAll('input[name="obstacle"]:checked')].map((el) => el.value),
+    obstaculoPaso: Boolean(form.querySelector('input[name="obstacle"][value="obstaculoPaso"]')?.checked),
     bodies: form.bodies.value,
     shelves: form.shelves.value,
     drawers: form.drawers.value,
@@ -142,7 +143,7 @@ function applyState(form, state) {
   if (cajonesTipo) cajonesTipo.checked = true;
   if (form.techoInclinado) form.techoInclinado.checked = Boolean(state.techoInclinado);
   form.querySelectorAll('input[name="obstacle"]').forEach((el) => {
-    el.checked = (state.obstacles || []).includes(el.value);
+    el.checked = (state.obstacles || []).includes(el.value) || (el.value === "obstaculoPaso" && Boolean(state.obstaculoPaso));
   });
   const doors = form.querySelector(`input[name="doors"][value="${state.doors}"]`);
   if (doors) doors.checked = true;
@@ -308,6 +309,43 @@ function ensureExtraFields(form, config) {
   const step2 = form.querySelector('[data-step="2"]');
   const step3 = form.querySelector('[data-step="3"]');
   const step4 = form.querySelector('[data-step="4"]');
+
+  if (step2 && !form.querySelector(".measure-guide-box")) {
+    const guide = document.createElement("details");
+    guide.className = "measure-guide-box";
+    guide.innerHTML = `
+      <summary>Guía rápida de taller: cómo medir sin errores frecuentes (30 s)</summary>
+      <svg viewBox="0 0 360 115" role="img" aria-label="Hueco entre paredes con rodapié y tres llamadas de medición">
+        <rect x="28" y="10" width="304" height="78" fill="none" stroke="#231F1D" stroke-width="2"/>
+        <rect x="28" y="78" width="304" height="10" fill="#F2ECE1" stroke="#9A5B25" stroke-width="1.5"/>
+        <line x1="40" y1="22" x2="320" y2="22" stroke="#3D5A45" stroke-width="1.5"/>
+        <circle cx="52" cy="22" r="9" fill="#9A5B25"/>
+        <text x="52" y="26" text-anchor="middle" font-size="10" fill="#FAF7F2">1</text>
+        <circle cx="180" cy="48" r="9" fill="#3D5A45"/>
+        <text x="180" y="52" text-anchor="middle" font-size="10" fill="#FAF7F2">2</text>
+        <circle cx="300" cy="70" r="9" fill="#231F1D"/>
+        <text x="300" y="74" text-anchor="middle" font-size="10" fill="#FAF7F2">3</text>
+        <text x="180" y="108" text-anchor="middle" font-size="10" fill="#231F1D">Rodapié</text>
+      </svg>
+      <ol>
+        <li>Mide el ancho de pared a pared por encima del rodapié (el cajeado o regleta inferior lo resolvemos en taller).</li>
+        <li>Anota la medida más pequeña si el techo o las paredes no están a escuadra.</li>
+        <li>Fíjate si a menos de 10 cm hay radiadores, manillas de ventana, cajas de persiana o el giro de la puerta de entrada.</li>
+      </ol>`;
+    const dims = step2.querySelector(".dims");
+    if (dims) dims.before(guide);
+    else step2.prepend(guide);
+  }
+
+  if (step2 && !form.querySelector('input[name="obstacle"][value="obstaculoPaso"]')) {
+    const list = step2.querySelector(".choice__list");
+    if (list) {
+      const label = document.createElement("label");
+      label.className = "check";
+      label.innerHTML = `<input type="checkbox" name="obstacle" value="obstaculoPaso" /> Puerta, ventana o radiador muy pegado al lateral`;
+      list.append(label);
+    }
+  }
 
   if (step2 && !form.querySelector(".three-point-helper")) {
     const helper = document.createElement("details");

@@ -59,6 +59,34 @@ function fillFinishes(finishes) {
   host.after(note);
 }
 
+function bindCaseStudies(config) {
+  document.querySelectorAll("#soluciones-taller [data-case]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const preset = (config.workshopPresets || []).find((item) => item.id === btn.getAttribute("data-case"));
+      if (!preset) return;
+      window.dispatchEvent(new CustomEvent("crealo:load-preset", { detail: preset }));
+      document.getElementById("disenador")?.scrollIntoView({ behavior: "smooth" });
+    });
+  });
+}
+
+function bindPrivacyDialog() {
+  const dialog = document.querySelector("#privacy-dialog");
+  if (!dialog) return;
+  document.addEventListener("click", (event) => {
+    const opener = event.target.closest("[data-open-privacy]");
+    if (opener) {
+      event.preventDefault();
+      dialog.showModal();
+      return;
+    }
+    if (event.target.closest("[data-close-privacy]")) dialog.close();
+  });
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+}
+
 function fillPresets(presets) {
   if (!presets?.length) return;
   const section = document.querySelector("#disenador .wrap");
@@ -334,6 +362,8 @@ async function main() {
   bindLighting();
   fillExpress(config);
   fillPresets(config.workshopPresets);
+  bindCaseStudies(config);
+  bindPrivacyDialog();
   fillGallery(config.portfolioGallery);
   initBeforeAfter(config.portfolioBeforeAfter);
   initInstaEmbeds(config.socials?.featuredReels);
@@ -346,6 +376,15 @@ async function main() {
       getIncludePrompt: configurator.getIncludePrompt,
       validate: configurator.validate,
     });
+    const rgpd = document.querySelector("[name=consentimiento_rgpd]")?.closest("label");
+    if (rgpd && !rgpd.parentElement?.querySelector("[data-open-privacy]")) {
+      const link = document.createElement("button");
+      link.type = "button";
+      link.className = "privacy-inline";
+      link.dataset.openPrivacy = "";
+      link.textContent = "Privacidad y protección de datos";
+      rgpd.after(link);
+    }
   }
   document.documentElement.dataset.configLoaded = "true";
   hydratePortfolio(config);

@@ -8,6 +8,11 @@
       name="description"
       content="Muebles a medida en madera: diseña un croquis 2D orientativo, elige acabado y envía la ficha al taller por WhatsApp."
     />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_ES" />
+    <meta property="og:site_name" content="Créalo — Muebles a medida en madera" />
+    <meta property="og:title" content="Créalo · Carpintería y muebles a medida en madera" />
+    <meta property="og:description" content="Configura las medidas de tu hueco, visualiza el alzado técnico 2D al instante y solicita estudio a medida de taller sin compromiso." />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="css/variables.css" />
     <link rel="stylesheet" href="css/layout.css" />
@@ -196,6 +201,47 @@
             <a data-instagram href="https://www.instagram.com/carpenter.veta/" rel="noopener noreferrer" target="_blank">Instagram @carpenter.veta</a>
           </p>
           <div class="reel-grid" data-reels></div>
+        </div>
+      </section>
+
+      <section class="section" id="soluciones-taller" aria-labelledby="soluciones-title">
+        <div class="wrap">
+          <span class="section__eyebrow">Taller</span>
+          <h2 class="section__title" id="soluciones-title">Soluciones de ebanistería para huecos reales</h2>
+          <div class="case-study-grid">
+            <article class="case-study-card">
+              <svg viewBox="0 0 160 90" aria-hidden="true">
+                <path d="M12 78 H148" stroke="#9A5B25" stroke-width="2" fill="none"/>
+                <path d="M18 78 V42 L78 18 H142 V78" stroke="#3D5A45" stroke-width="2" fill="none"/>
+                <path d="M78 18 V78" stroke="#9A5B25" stroke-width="1.5"/>
+                <rect x="86" y="58" width="48" height="14" fill="none" stroke="#9A5B25"/>
+              </svg>
+              <h3>Bajo escalera aprovechado al milímetro</h3>
+              <p>Frente a medida con puertas en caída y cajonera inferior vista.</p>
+              <button class="btn btn--ghost" type="button" data-case="bajo-escalera">Abrir caso en el diseñador</button>
+            </article>
+            <article class="case-study-card">
+              <svg viewBox="0 0 160 90" aria-hidden="true">
+                <rect x="16" y="16" width="128" height="58" fill="none" stroke="#3D5A45" stroke-width="2"/>
+                <path d="M16 40 H144 M58 16 V74 M102 16 V74" stroke="#9A5B25" stroke-width="1.5"/>
+                <circle cx="36" cy="62" r="3" fill="#9A5B25"/>
+                <path d="M70 28 H90" stroke="#3D5A45" stroke-width="2"/>
+              </svg>
+              <h3>Frente de salón salvando vigas y enchufes</h3>
+              <p>Librería mixta con trasera mecanizada para registros y pasacables ocultos.</p>
+              <button class="btn btn--ghost" type="button" data-case="libreria-salon">Abrir caso en el diseñador</button>
+            </article>
+            <article class="case-study-card">
+              <svg viewBox="0 0 160 90" aria-hidden="true">
+                <path d="M22 14 H138 V78 H22 Z" fill="none" stroke="#3D5A45" stroke-width="2"/>
+                <path d="M30 14 V78 M130 14 V78" stroke="#9A5B25" stroke-width="3"/>
+                <path d="M60 22 V70 M100 22 V70" stroke="#9A5B25" stroke-width="1.4"/>
+              </svg>
+              <h3>Armario suelo a techo en pared con desplome</h3>
+              <p>Regletas cepilladas en obra para cierre enrasado sin huecos de sombra.</p>
+              <button class="btn btn--ghost" type="button" data-case="vestidor-empotrado">Abrir caso en el diseñador</button>
+            </article>
+          </div>
         </div>
       </section>
 
@@ -499,6 +545,7 @@
           <p><a href="#preguntas">Preguntas</a></p>
           <p><a data-instagram href="https://www.instagram.com/carpenter.veta/" rel="noopener noreferrer" target="_blank">Instagram</a></p>
           <p><a data-tiktok href="https://www.tiktok.com/@carpenterveta" rel="noopener noreferrer" target="_blank">TikTok</a></p>
+          <p><button type="button" class="footer-privacy" data-open-privacy>Privacidad y protección de datos</button></p>
         </nav>
         <div>
           <p><a data-tel href="tel:+34652391831">652 391 831</a></p>
@@ -511,6 +558,14 @@
         <p>© <span data-year></span> Créalo. Croquis orientativo. Sin cobro en la web.</p>
       </div>
     </footer>
+
+    <dialog id="privacy-dialog" class="atelier-dialog">
+      <h2>Privacidad y protección de datos</h2>
+      <p>Responsable: Alexander Olaya Tamayo (Créalo). Contacto: carpenterveta05092026@gmail.com / +34 652 391 831.</p>
+      <p>La finalidad exclusiva es estudiar las medidas y fotografías del hueco aportadas voluntariamente para elaborar propuestas de carpintería a medida. No hay pagos online, no hay cesión comercial a terceros y el alojamiento está en infraestructura europea.</p>
+      <p>Puedes pedir el acceso o el borrado inmediato escribiendo al correo o al WhatsApp del taller.</p>
+      <button class="btn" type="button" data-close-privacy>Cerrar</button>
+    </dialog>
 
     <script type="module" src="js/app.js"></script>
   </body>

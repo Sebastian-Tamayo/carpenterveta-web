@@ -307,7 +307,8 @@ function ensureLeadFields() {
     <label class="check">
       <input type="checkbox" name="consentimiento_rgpd" />
       Acepto el envío de mis medidas y foto del hueco a Créalo únicamente para estudiar mi presupuesto a medida.
-    </label>`;
+    </label>
+    <input type="text" name="website_url" id="crealo-hp-field" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;" />`;
   const actions = host.querySelector(".viewer-actions");
   if (actions) actions.before(box);
   else host.append(box);
@@ -319,7 +320,30 @@ function readLeadContact() {
     cliente_telefono: document.querySelector("#cliente_telefono")?.value.trim() || "",
     cliente_zona: document.querySelector("#cliente_zona")?.value.trim() || "",
     consentimiento_rgpd: Boolean(document.querySelector("[name=consentimiento_rgpd]")?.checked),
+    website_url: document.querySelector("#crealo-hp-field")?.value.trim() || "",
   };
+}
+
+function leadFingerprint(state, contact) {
+  return JSON.stringify({
+    shareUrl: buildShareUrl(state),
+    clienteNombre: contact.cliente_nombre,
+    clienteTelefono: contact.cliente_telefono,
+    clienteZona: contact.cliente_zona,
+    hasPhoto: Boolean(window.__crealoHolePhoto?.dataUrl),
+  });
+}
+
+function readLastLead() {
+  try {
+    return JSON.parse(sessionStorage.getItem("crealo-last-lead") || "null");
+  } catch {
+    return null;
+  }
+}
+
+function writeLastLead(entry) {
+  sessionStorage.setItem("crealo-last-lead", JSON.stringify(entry));
 }
 
 function withTimeout(promise, ms) {
@@ -474,20 +498,39 @@ export function bindExportActions({ getState, getConfig, getSvg, getIncludePromp
     let message = buildOrderMessage(state, config, getIncludePrompt());
     const originalLabel = waBtn.textContent;
 
-    if (isSupabaseEnabled() && contact.consentimiento_rgpd) {
-      waBtn.disabled = true;
-      waBtn.textContent = "Preparando ficha de taller...";
-      try {
-        const cloud = await withTimeout(
-          prepareCloudLead(state, config, getSvg(), contact, getIncludePrompt()),
-          6500
-        );
-        message = `Ref. Taller: ${cloud.codigoCorto}\n${message}\nFicha privada taller: ${window.location.origin}/taller.html#pedido=${cloud.leadId}`;
-      } catch {
-        message = buildOrderMessage(state, config, getIncludePrompt());
-      } finally {
-        waBtn.disabled = false;
-        waBtn.textContent = originalLabel;
+    const honeypotFilled = Boolean(contact.website_url);
+    if (!honeypotFilled && isSupabaseEnabled() && contact.consentimiento_rgpd) {
+      const fingerprint = leadFingerprint(state, contact);
+      const lastLead = readLastLead();
+      const reuse =
+        lastLead &&
+        lastLead.fingerprint === fingerprint &&
+        lastLead.leadId &&
+        lastLead.codigoCorto &&
+        Date.now() - Number(lastLead.at || 0) <= 120000;
+      if (reuse) {
+        message = `Ref. Taller: ${lastLead.codigoCorto}\n${message}\nFicha privada taller: ${window.location.origin}/taller.html#pedido=${lastLead.leadId}`;
+      } else {
+        waBtn.disabled = true;
+        waBtn.textContent = "Preparando ficha de taller...";
+        try {
+          const cloud = await withTimeout(
+            prepareCloudLead(state, config, getSvg(), contact, getIncludePrompt()),
+            6500
+          );
+          writeLastLead({
+            fingerprint,
+            leadId: cloud.leadId,
+            codigoCorto: cloud.codigoCorto,
+            at: Date.now(),
+          });
+          message = `Ref. Taller: ${cloud.codigoCorto}\n${message}\nFicha privada taller: ${window.location.origin}/taller.html#pedido=${cloud.leadId}`;
+        } catch {
+          message = buildOrderMessage(state, config, getIncludePrompt());
+        } finally {
+          waBtn.disabled = false;
+          waBtn.textContent = originalLabel;
+        }
       }
     }
 
