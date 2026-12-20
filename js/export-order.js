@@ -1,3 +1,4 @@
+import { calculateCabinetMetrics } from "./carpentry-validator.js";
 import { buildShareUrl, computeDespiece } from "./configurator.js";
 
 function digits(e164) {
@@ -17,7 +18,7 @@ export function whatsappHref(e164, text) {
 }
 
 function tiradorLabel(id) {
-  if (id === "push") return "Apertura Push sin tirador";
+  if (id === "push") return "Apertura Push limpia";
   if (id === "madera") return "Tirador lineal en madera";
   if (id === "unero") return "Uñero fresado integrado";
   return "sin tirador";
@@ -47,7 +48,7 @@ export function buildOrderMessage(state, config, includePrompt) {
     `Tirador: ${tiradorLabel(state.tirador)}`,
     "",
     "Adjunta la lámina PNG y, si quieres una recreación con IA, la foto original del hueco.",
-    `Enlace editable del diseño: ${buildShareUrl(state)}`,
+    `Abrir diseño editable: ${buildShareUrl(state)}`,
     config.legalDisclaimerPlano,
   ];
 
@@ -115,6 +116,7 @@ export async function exportSvgPng(svgMarkup, filename = "crealo-ficha-taller.pn
   drawContained(ctx, svgImage, 40, 40, 990, 840);
 
   const despiece = state?.despiece || (state ? computeDespiece(state) : null);
+  const metrics = state ? calculateCabinetMetrics(state) : null;
   const photo = window.__crealoHolePhoto;
   ctx.fillStyle = "#F2ECE1";
   ctx.fillRect(1060, 40, 500, 840);
@@ -128,13 +130,14 @@ export async function exportSvgPng(svgMarkup, filename = "crealo-ficha-taller.pn
     drawContained(ctx, photoImage, 1084, 98, 452, 430);
     textTop = 560;
   } else {
-    ctx.fillText("Ficha de despiece", 1084, 78);
+    ctx.fillText("Tabla de despiece", 1084, 78);
     textTop = 120;
   }
 
   ctx.font = "16px Georgia, serif";
   const detail = [
     despiece?.line || "",
+    metrics ? `Luz útil: ${metrics.luzUtilCuerpoCm} cm · tablero ${metrics.espesorMm} mm` : "",
     state ? `Acabado exterior: ${state.finishName || state.finish || ""}` : "",
     state ? `Acabado interior: ${state.acabadoInteriorName || state.finishName || ""}` : "",
     state ? `Tirador: ${tiradorLabel(state.tirador)}` : "",
@@ -162,19 +165,25 @@ export async function exportSvgPng(svgMarkup, filename = "crealo-ficha-taller.pn
 
   const png = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   const pngFile = new File([png], filename, { type: "image/png" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(png);
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(link.href);
+
+  const download = () => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(png);
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
 
   if (navigator.canShare?.({ files: [pngFile] })) {
     try {
       await navigator.share({ files: [pngFile], title: "Ficha de taller Créalo" });
+      return;
     } catch {
-      /* La descarga directa ya se ha lanzado. */
+      download();
+      return;
     }
   }
+  download();
 }
 
 export function bindExportActions({ getState, getConfig, getSvg, getIncludePrompt, validate }) {

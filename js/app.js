@@ -45,9 +45,41 @@ function fillFinishes(finishes) {
   (finishes || []).forEach((finish) => {
     const item = document.createElement("article");
     item.className = "swatch";
-    item.innerHTML = `<span class="swatch__chip" style="background:${finish.hex}"></span><div><strong>${finish.name}</strong><span>${finish.hex}</span></div>`;
+    const surface = finish.surfaceType || "wood";
+    item.dataset.surface = surface;
+    item.innerHTML = `<span class="swatch__chip" data-surface="${surface}" style="background:${finish.hex}"></span><div><strong>${finish.name}</strong><span>${finish.touchNote || ""}</span></div>`;
     host.append(item);
   });
+  const note = document.createElement("p");
+  note.className = "swatch-note";
+  note.textContent = "Llevamos muestras físicas reales de maderas y lacados en la visita técnica de medición.";
+  host.after(note);
+}
+
+function fillPresets(presets) {
+  if (!presets?.length) return;
+  const section = document.querySelector("#disenador .wrap");
+  if (!section || section.querySelector(".preset-bar")) return;
+  const bar = document.createElement("div");
+  bar.className = "preset-bar";
+  const label = document.createElement("p");
+  label.textContent = "Puntos de partida del taller:";
+  bar.append(label);
+  presets.forEach((preset) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "preset-pill";
+    btn.textContent = preset.title;
+    btn.title = preset.subtitle || preset.title;
+    btn.addEventListener("click", () => {
+      window.dispatchEvent(new CustomEvent("crealo:load-preset", { detail: preset }));
+      document.getElementById("disenador")?.scrollIntoView({ behavior: "smooth" });
+    });
+    bar.append(btn);
+  });
+  const anchor = section.querySelector(".section__lead");
+  if (anchor) anchor.after(bar);
+  else section.prepend(bar);
 }
 
 function bindContacts(config) {
@@ -125,6 +157,7 @@ async function main() {
   bindContacts(config);
   fillCategories(config.categories);
   fillFinishes(config.woodFinishes);
+  fillPresets(config.workshopPresets);
   initBeforeAfter(config.portfolioBeforeAfter);
   initInstaEmbeds(config.socials?.featuredReels);
   const configurator = initConfigurator(config);

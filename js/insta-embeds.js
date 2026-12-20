@@ -9,7 +9,8 @@ function mountEmbed(card, url) {
   const iframe = document.createElement("iframe");
   iframe.src = toEmbedUrl(url);
   iframe.loading = "lazy";
-  iframe.title = "Publicación de Instagram del taller";
+  iframe.setAttribute("scrolling", "no");
+  iframe.title = "Trabajo de carpintería Créalo en Instagram";
   iframe.setAttribute("allowfullscreen", "");
   iframe.setAttribute("allow", "autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share");
   iframe.style.width = "100%";

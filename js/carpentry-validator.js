@@ -27,15 +27,33 @@ export function shelfSpanCm(width, bodies) {
   return Number(width) / count;
 }
 
+function isLibraryOrTable(category) {
+  const value = String(category || "").toLowerCase();
+  return value.includes("librer") || value.includes("mesa") || value.includes("escritorio") || value === "libreria" || value === "mesa";
+}
+
+export function calculateCabinetMetrics(state) {
+  const ancho = Number(state.width) || 0;
+  const cuerpos = Math.max(1, Number(state.bodies ?? state.bays) || 1);
+  const encaje = state.fit || state.encaje || "empotrado";
+  const regletasCm = encaje === "empotrado" ? 5.0 : 0;
+  const vanoMedio = ancho / cuerpos;
+  const espesorCm = vanoMedio > 95 || isLibraryOrTable(state.category) ? 3.0 : 1.9;
+  const luzUtilCuerpoCm = Number(((ancho - regletasCm - (cuerpos + 1) * espesorCm) / cuerpos).toFixed(1));
+  return {
+    regletasCm,
+    espesorCm,
+    espesorMm: Math.round(espesorCm * 10),
+    luzUtilCuerpoCm,
+  };
+}
+
 export function recommendedThicknessMm(state) {
-  const span = shelfSpanCm(state.width, state.bodies);
-  const isTable = state.category === "Mesas macizas y escritorios a medida";
-  if (isTable || span > 80) return LIMITS.thicknessHeavyMm;
-  return LIMITS.thicknessStdMm;
+  return calculateCabinetMetrics(state).espesorMm;
 }
 
 export function doorLeafCount(state) {
-  const bodies = Math.max(1, Number(state.bodies) || 1);
+  const bodies = Math.max(1, Number(state.bodies ?? state.bays) || 1);
   if (state.doors === "correderas") return Math.max(2, bodies);
   return bodies;
 }
@@ -47,6 +65,7 @@ export function validateDraft(state) {
   const width = Number(state.width);
   const height = Number(state.height);
   const depth = Number(state.depth);
+  const metrics = calculateCabinetMetrics(state);
 
   if (!state.category) errors.push("Elige un tipo de mueble.");
   if (!width || !height || !depth) {
@@ -57,7 +76,7 @@ export function validateDraft(state) {
     }
   }
 
-  const span = width ? shelfSpanCm(width, state.bodies) : 0;
+  const span = width ? shelfSpanCm(width, state.bodies ?? state.bays) : 0;
   if (width && Number(state.shelves) > 0 && span > LIMITS.shelfSpanCm) {
     warnings.push(
       `Luz de balda ${span.toFixed(1)} cm: por encima de 95 cm hay riesgo de pandeo. Añade un cuerpo o reduce el vano.`
@@ -71,9 +90,8 @@ export function validateDraft(state) {
     );
   }
 
-  const thicknessMm = recommendedThicknessMm(state);
   warnings.push(
-    `Espesor de tablero orientativo: ${thicknessMm} mm (el taller usa 19 mm o 30 mm según vano y uso).`
+    `Espesor de tablero orientativo: ${metrics.espesorMm} mm (el taller usa 19 mm o 30 mm según vano y uso).`
   );
 
   if (state.obstacles?.includes("rodapie") && state.fit === "empotrado") {
@@ -86,8 +104,28 @@ export function validateDraft(state) {
     warnings.push("Hay vigas: el croquis no resuelve el recorte; lo define la medición.");
   }
 
-  const isWardrobe = WARDROBE_CATEGORIES.includes(state.category);
-  if (isWardrobe && state.doors === "correderas" && depth && depth < 62) {
+  if (width && height && depth && metrics.luzUtilCuerpoCm < 24) {
+    errors.push(
+      `Cuerpos demasiado estrechos: la luz útil es ${metrics.luzUtilCuerpoCm} cm. Reduce el número de columnas.`
+    );
+  }
+
+  const altoMenor = Number(state.altoMenor ?? state.heightMin);
+  if (state.techoInclinado || state.slopedCeiling) {
+    if (state.altoMenor || state.heightMin) {
+      if (altoMenor >= height || altoMenor < 40) {
+        errors.push("El alto menor del techo inclinado debe ser inferior al alto y de al menos 40 cm.");
+      }
+    }
+  }
+
+  const rods = Number(state.rods ?? state.rails) || 0;
+  const slidingTight =
+    state.doors === "correderas" &&
+    depth &&
+    depth < 62 &&
+    (WARDROBE_CATEGORIES.includes(state.category) || rods > 0);
+  if (slidingTight) {
     warnings.push(
       "Puertas correderas con fondo justo: el doble carril consume 7-8 cm. Conviene un fondo total de 62-65 cm o pasar a puertas abatibles para que las perchas no rocen."
     );
@@ -100,6 +138,10 @@ export function validateDraft(state) {
         `Ancho de hoja abatible ${leafCm.toFixed(1)} cm: supera 60 cm. Añade una hoja más (óptimo 45-55 cm por puerta) para proteger bisagras y reducir el radio de paso.`
       );
     }
+  }
+
+  if (Number(state.drawers) > 0 && depth && depth < 35) {
+    warnings.push("Fondo justo para guías de cajón: con menos de 35 cm el cajón queda corto.");
   }
 
   if (height && height > 235) {
@@ -124,7 +166,8 @@ export function validateDraft(state) {
     warnings,
     spanCm: span,
     minDepthCm: minDepth,
-    thicknessMm,
+    thicknessMm: metrics.espesorMm,
+    metrics,
   };
 }
 

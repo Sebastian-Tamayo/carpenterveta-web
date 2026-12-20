@@ -1,4 +1,4 @@
-import { validateDraft } from "./carpentry-validator.js";
+import { calculateCabinetMetrics, validateDraft } from "./carpentry-validator.js";
 import { mountSvg, renderFurnitureSvg } from "./mueble2d-svg.js";
 
 const STORAGE_KEY = "crealo-config-draft";
@@ -15,7 +15,7 @@ const TEMPLATES = [
 
 const TIRADORES = [
   { id: "unero", label: "Uñero fresado integrado" },
-  { id: "push", label: "Apertura Push sin tirador" },
+  { id: "push", label: "Apertura Push limpia" },
   { id: "madera", label: "Tirador lineal en madera" },
 ];
 
@@ -23,23 +23,34 @@ function $(form, selector) {
   return form.querySelector(selector);
 }
 
-function categoryKey(category) {
-  const value = String(category || "").toLowerCase();
-  if (value.includes("librer")) return "libreria";
-  if (value.includes("mesa") || value.includes("escritorio")) return "mesa";
-  return value;
+export function computeDespiece(state) {
+  const cuerpos = Math.max(1, Number(state.bodies ?? state.bays) || 1);
+  const metrics = calculateCabinetMetrics({ ...state, bodies: cuerpos });
+  const line = `Despiece orientativo: ${cuerpos} cuerpo(s) de ${metrics.luzUtilCuerpoCm} cm útiles · tablero ${metrics.espesorMm} mm${metrics.regletasCm ? " (+ regletas 2,5 cm)" : ""}`;
+  return { ...metrics, line, cuerpos };
 }
 
-export function computeDespiece(state) {
-  const ancho = Number(state.width) || 0;
-  const cuerpos = Math.max(1, Number(state.bodies) || 1);
-  const encaje = state.fit || "empotrado";
-  const categoria = categoryKey(state.category);
-  const regletasCm = encaje === "empotrado" ? 5.0 : 0;
-  const espesorCm = ancho / cuerpos > 95 || categoria === "libreria" || categoria === "mesa" ? 3.0 : 1.9;
-  const luzUtilCuerpoCm = Number(((ancho - regletasCm - (cuerpos + 1) * espesorCm) / cuerpos).toFixed(1));
-  const line = `Despiece orientativo: ${cuerpos} cuerpo(s) de ${luzUtilCuerpoCm} cm útiles interiores (tablero ${espesorCm * 10} mm${regletasCm ? " + 2 regletas ajuste 2,5 cm" : ""})`;
-  return { regletasCm, espesorCm, luzUtilCuerpoCm, line, cuerpos };
+function presetToState(preset) {
+  return {
+    category: preset.category || "",
+    fit: preset.fit || "empotrado",
+    width: preset.width ?? "",
+    height: preset.height ?? "",
+    depth: preset.depth ?? "",
+    bodies: preset.bodies ?? preset.bays ?? 2,
+    shelves: preset.shelves ?? 0,
+    drawers: preset.drawers ?? 0,
+    rods: preset.rods ?? preset.rails ?? 0,
+    doors: preset.doors || "abatibles",
+    techoInclinado: Boolean(preset.techoInclinado || preset.slopedCeiling),
+    altoMenor: preset.altoMenor ?? preset.heightMin ?? "",
+    finish: preset.finish,
+    bicolor: Boolean(preset.bicolor),
+    acabadoInterior: preset.acabadoInterior,
+    tirador: preset.tirador || "unero",
+    obstacles: preset.obstacles || [],
+    includePrompt: preset.includePrompt,
+  };
 }
 
 export function readState(form, config) {
@@ -181,48 +192,22 @@ function renderSummary(host, state) {
   const acabado = state.bicolor
     ? `${state.finishName || "acabado pendiente"} / interior ${state.acabadoInteriorName || state.acabadoInterior}`
     : state.finishName || "acabado pendiente";
-  host.innerHTML = `${state.category} · ${state.width} × ${alto} × ${state.depth} cm · ${state.doors} · ${acabado}<span class="despiece-badge">${state.despiece?.line || ""}</span>`;
+  host.innerHTML = `${state.category} · ${state.width} × ${alto} × ${state.depth} cm · ${state.doors} · ${acabado}<span class="cutlist-badge">${state.despiece?.line || ""}</span>`;
 }
 
-function renderValidation(host, result, extra) {
+function renderValidation(host, result) {
   if (!host) return;
   const blocks = [];
   result.errors.forEach((text) => {
     blocks.push(`<p class="alert alert--warn">${text}</p>`);
   });
-  extra.errors.forEach((text) => {
-    blocks.push(`<p class="alert alert--warn">${text}</p>`);
-  });
   result.warnings.forEach((text) => {
     blocks.push(`<p class="alert">${text}</p>`);
   });
-  extra.warnings.forEach((text) => {
-    blocks.push(`<p class="alert">${text}</p>`);
-  });
-  if (result.ok && extra.errors.length === 0) {
+  if (result.ok) {
     blocks.unshift('<p class="alert alert--ok">Medidas listas para la ficha preliminar. El taller hará la medición oficial.</p>');
   }
   host.innerHTML = blocks.join("");
-}
-
-function workshopChecks(state) {
-  const errors = [];
-  const warnings = [];
-  const despiece = state.despiece || computeDespiece(state);
-  if (state.width && state.height && state.depth && despiece.luzUtilCuerpoCm < 24) {
-    errors.push(
-      `Luz útil interior ${despiece.luzUtilCuerpoCm} cm: queda por debajo de 24 cm. Reduce cuerpos o regletas antes de enviar.`
-    );
-  }
-  const alto = Number(state.height);
-  const cajones = Number(state.drawers) || 0;
-  if (alto && cajones * 22 > alto - 15) {
-    warnings.push("Hay más cajones de los que caben en el alto útil. Reduce cajones o aumenta la altura.");
-  }
-  if (state.techoInclinado && state.altoMenor && Number(state.altoMenor) >= alto) {
-    errors.push("El alto menor del techo inclinado debe ser inferior al alto.");
-  }
-  return { errors, warnings, blocked: errors.length > 0 };
 }
 
 function ensureExtraFields(form, config) {
@@ -234,7 +219,7 @@ function ensureExtraFields(form, config) {
     const wrap = document.createElement("div");
     wrap.className = "field field--conditional";
     wrap.innerHTML = `
-      <label class="check"><input type="checkbox" name="techoInclinado" id="techoInclinado" /> Techo inclinado</label>
+      <label class="check"><input type="checkbox" name="techoInclinado" id="techoInclinado" /> Techo inclinado / buhardilla</label>
       <div class="field" data-alto-menor hidden>
         <label for="altoMenor">Alto menor (cm)</label>
         <input id="altoMenor" name="altoMenor" type="number" min="15" max="400" step="1" />
@@ -252,7 +237,7 @@ function ensureExtraFields(form, config) {
     const bicolor = document.createElement("div");
     bicolor.className = "field field--conditional";
     bicolor.innerHTML = `
-      <label class="check"><input type="checkbox" name="bicolor" id="bicolor" /> Combinar distinto acabado en interior</label>
+      <label class="check"><input type="checkbox" name="bicolor" id="bicolor" /> Interior en distinto acabado</label>
       <div class="field" data-acabado-interior hidden>
         <label for="acabadoInterior">Acabado interior</label>
         <select id="acabadoInterior" name="acabadoInterior"></select>
@@ -284,6 +269,9 @@ function syncConditionalFields(form) {
   if (altoWrap) altoWrap.hidden = !form.techoInclinado?.checked;
   const interiorWrap = form.querySelector("[data-acabado-interior]");
   if (interiorWrap) interiorWrap.hidden = !form.bicolor?.checked;
+  if (!form.bicolor?.checked && form.acabadoInterior && form.finish) {
+    form.acabadoInterior.value = form.finish.value;
+  }
   const doors = form.querySelector('input[name="doors"]:checked')?.value || "abatibles";
   const tiradorField = form.querySelector("[data-tirador-field]");
   if (tiradorField && form.tirador) {
@@ -318,7 +306,7 @@ async function resizeHolePhoto(file) {
   canvas.getContext("2d").drawImage(bitmap, 0, 0, width, height);
   bitmap.close?.();
   const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
-  window.__crealoHolePhoto = { dataUrl, width, height };
+  window.__crealoHolePhoto = { dataUrl, width, height, originalWidth };
   return originalWidth;
 }
 
@@ -396,12 +384,11 @@ export function initConfigurator(config) {
     const state = readState(form, config);
     saveDraft(state);
     const result = validateDraft(state);
-    const extra = workshopChecks(state);
-    renderValidation(validationHost, result, extra);
+    renderValidation(validationHost, result);
     if (stepFeedback) {
-      if (step === 2 && (!result.ok || extra.errors.length)) {
+      if (step === 2 && !result.ok) {
         stepFeedback.hidden = false;
-        stepFeedback.innerHTML = [...result.errors, ...extra.errors]
+        stepFeedback.innerHTML = result.errors
           .map((text) => `<p class="alert alert--warn">${text}</p>`)
           .join("");
       } else {
@@ -413,10 +400,9 @@ export function initConfigurator(config) {
     renderSummary(summaryHost, state);
     const sendBtn = document.querySelector("[data-send-whatsapp]");
     const pngBtn = document.querySelector("[data-export-png]");
-    const ready = result.ok && !extra.blocked;
-    if (sendBtn) sendBtn.disabled = !ready;
+    if (sendBtn) sendBtn.disabled = !result.ok;
     if (pngBtn) pngBtn.disabled = !result.ok;
-    return { state, result, extra };
+    return { state, result };
   }
 
   form.addEventListener("input", refresh);
@@ -453,11 +439,11 @@ export function initConfigurator(config) {
     refresh();
   });
   form.querySelector("[data-next]").addEventListener("click", () => {
-    const { result, extra } = refresh();
-    if (step === 2 && (!result.ok || extra.errors.length)) {
+    const { result } = refresh();
+    if (step === 2 && !result.ok) {
       if (stepFeedback) {
         stepFeedback.hidden = false;
-        stepFeedback.innerHTML = [...result.errors, ...extra.errors]
+        stepFeedback.innerHTML = result.errors
           .map((text) => `<p class="alert alert--warn">${text}</p>`)
           .join("");
       }
@@ -505,6 +491,15 @@ export function initConfigurator(config) {
     refresh();
   });
 
+  window.addEventListener("crealo:load-preset", (event) => {
+    const preset = event.detail;
+    if (!preset) return;
+    applyState(form, presetToState(preset));
+    syncConditionalFields(form);
+    showStep(2);
+    refresh();
+  });
+
   showStep(shared ? 4 : 1);
   refresh();
   if (shared) document.getElementById("disenador")?.scrollIntoView({ behavior: "smooth" });
@@ -514,11 +509,6 @@ export function initConfigurator(config) {
     getSvg: () => lastSvg || renderFurnitureSvg(readState(form, config), config.legalDisclaimerPlano),
     getIncludePrompt: () => form.includePrompt.checked,
     refresh,
-    validate: () => {
-      const state = readState(form, config);
-      const result = validateDraft(state);
-      const extra = workshopChecks(state);
-      return { ...result, ok: result.ok && !extra.blocked, errors: [...result.errors, ...extra.errors], warnings: [...result.warnings, ...extra.warnings] };
-    },
+    validate: () => validateDraft(readState(form, config)),
   };
 }

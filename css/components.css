@@ -267,8 +267,70 @@
 }
 
 .cad-toolbar__btn:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: not-allowed;
+}
+
+.preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 1rem 0 0;
+  padding: 0.75rem 0.85rem;
+  background: #f2ece1;
+  color: #231f1d;
+}
+
+.preset-bar p {
+  margin: 0 0.35rem 0 0;
+  font-weight: 650;
+  font-size: 0.88rem;
+}
+
+.preset-pill {
+  appearance: none;
+  border: 1px solid rgba(35, 31, 29, 0.22);
+  background: #faf7f2;
+  color: #231f1d;
+  border-radius: 999px;
+  padding: 0.32rem 0.75rem;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.preset-pill:hover {
+  border-color: #9a5b25;
+}
+
+.cutlist-badge {
+  display: block;
+  margin-top: 0.45rem;
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid #3d5a45;
+  background: #f2ece1;
+  color: #231f1d;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.swatch-note {
+  margin: 0.9rem 0 0;
+  color: #5c534c;
+  font-size: 0.92rem;
+}
+
+.swatch__chip[data-surface="wood"] {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(35, 31, 29, 0.08) 0 1px,
+    transparent 1px 7px
+  );
+}
+
+.swatch__chip[data-surface="lacquer"] {
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.04));
 }
 
 @media (max-width: 760px) {
@@ -363,21 +425,11 @@
   outline-offset: 1px;
 }
 
-.despiece-badge {
-  display: block;
-  margin-top: 0.45rem;
-  padding: 0.35rem 0.55rem;
-  background: #3d5a45;
-  color: #faf7f2;
-  font-size: 0.82rem;
-  line-height: 1.35;
-}
-
 .hole-photo-box {
   margin-top: 1rem;
   padding: 0.85rem 0.9rem;
   background: #f2ece1;
-  border: 1px solid rgba(35, 31, 29, 0.14);
+  border: 1px dashed #9a5b25;
   color: #231f1d;
 }
 
@@ -394,13 +446,13 @@
 
 .hole-photo-box__hint {
   margin: 0.45rem 0 0;
-  color: #5c534c;
+  color: #9a5b25;
   font-size: 0.86rem;
 }
 
 .hole-photo-box img {
   display: block;
-  max-height: 160px;
+  max-height: 165px;
   width: auto;
   margin: 0.7rem 0 0.55rem;
   border-radius: 8px;
@@ -515,15 +567,27 @@
   word-break: break-all;
 }
 
-.reel {
+.reel,
+.reel-card iframe {
   aspect-ratio: 9 / 16;
+  width: 100%;
+  max-width: 340px;
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.reel {
   background: var(--primary);
   color: #faf7f2;
   display: grid;
   place-items: center;
   border: 0;
   cursor: pointer;
-  width: 100%;
+}
+
+.reel-card {
+  overflow: hidden;
 }
 
 @media (max-width: 960px) {

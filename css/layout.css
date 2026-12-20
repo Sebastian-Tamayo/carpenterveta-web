@@ -298,6 +298,21 @@ h3 {
   color: inherit;
 }
 
+@media (min-width: 960px) {
+  .viewer-panel {
+    position: sticky;
+    top: 5.5rem;
+  }
+}
+
+@media (max-width: 959px) {
+  html,
+  body {
+    overflow-x: hidden;
+    max-width: 100%;
+  }
+}
+
 @media (max-width: 960px) {
   .hero__grid,
   .config-layout,
@@ -359,5 +374,49 @@ h3 {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+}
+
+@media print {
+  .site-header .nav,
+  .nav-toggle,
+  .skip-link,
+  .hero,
+  .trust,
+  #muebles,
+  #maderas,
+  #proceso,
+  #taller,
+  #antes-despues,
+  #preguntas,
+  #contacto,
+  .site-footer,
+  .preset-bar,
+  .cad-toolbar,
+  .btn,
+  .btn-group,
+  .viewer-actions,
+  .send-status,
+  .draft-banner,
+  .config-panel,
+  .mobile-jump {
+    display: none !important;
+  }
+
+  .site-header,
+  .viewer-panel,
+  [data-svg-host],
+  [data-config-summary],
+  .cutlist-badge {
+    display: block !important;
+    position: static !important;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  .viewer-panel svg {
+    max-height: 180mm;
   }
 }
