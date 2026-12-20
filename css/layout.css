@@ -303,12 +303,18 @@ h3 {
     position: sticky;
     top: 5.5rem;
   }
+
+  .viewer-panel svg {
+    max-height: none;
+    width: 100%;
+    height: auto;
+  }
 }
 
 @media (max-width: 959px) {
   html,
   body {
-    overflow-x: hidden;
+    overflow-x: clip;
     max-width: 100%;
   }
 }
@@ -331,6 +337,24 @@ h3 {
   .contact__grid,
   .footer__grid {
     grid-template-columns: 1fr;
+  }
+
+  .config-layout .viewer-panel {
+    order: -1;
+    position: sticky;
+    top: 0.5rem;
+    z-index: 18;
+    background: #faf7f2;
+    border: 1px solid rgba(35, 31, 29, 0.12);
+    border-radius: 12px;
+    padding: 0.55rem;
+    box-shadow: 0 8px 20px rgba(35, 31, 29, 0.07);
+  }
+
+  .config-layout .viewer-panel svg {
+    max-height: 26vh;
+    width: 100%;
+    height: auto;
   }
 }
 

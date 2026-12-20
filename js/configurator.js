@@ -438,6 +438,142 @@ function applyUnit(form, nextUnit) {
   syncUnitControls(form);
 }
 
+function suggestedBodies(widthCm) {
+  const ancho = Number(widthCm);
+  if (!(ancho >= 45)) return null;
+  return ancho < 110 ? 1 : ancho < 175 ? 2 : ancho < 255 ? 3 : ancho < 335 ? 4 : 5;
+}
+
+function interiorProfileGroup(category) {
+  const text = String(category || "").toLowerCase();
+  if (text.includes("armario") || text.includes("vestidor") || text.includes("escalera")) return "wardrobe";
+  if (text.includes("librer") || text.includes("salón") || text.includes("salon") || text.includes("tv")) return "living";
+  return "rest";
+}
+
+function interiorProfiles(category, bodies) {
+  const cuerpos = Math.max(1, Number(bodies) || 1);
+  const group = interiorProfileGroup(category);
+  if (group === "wardrobe") {
+    return [
+      { id: "colgada", label: "Mucha ropa colgada", barras: cuerpos, baldas: cuerpos, cajones: 0 },
+      {
+        id: "diario",
+        label: "Equilibrado diario",
+        barras: Math.max(1, cuerpos - 1),
+        baldas: cuerpos * 2,
+        cajones: Math.min(4, cuerpos * 2),
+      },
+      {
+        id: "doblado",
+        label: "Todo doblado y cajones",
+        barras: 0,
+        baldas: cuerpos * 4,
+        cajones: Math.min(6, cuerpos * 2),
+      },
+    ];
+  }
+  if (group === "living") {
+    return [
+      { id: "abierta", label: "Librería abierta", baldas: cuerpos * 5, cajones: 0, barras: 0, doors: "abierto" },
+      { id: "mixto", label: "Salón mixto (bajo cerrado)", baldas: cuerpos * 3, cajones: 2, barras: 0, doors: "mixto" },
+      { id: "cerrado", label: "Almacenaje cerrado", baldas: cuerpos * 3, cajones: 3, barras: 0, doors: "abatibles" },
+    ];
+  }
+  return [
+    { id: "limpio", label: "Limpio y despejado", baldas: cuerpos, cajones: 2, barras: 0 },
+    { id: "cajonera", label: "Orden con cajonera", baldas: cuerpos * 2, cajones: 4, barras: 0 },
+  ];
+}
+
+function wrapAccordion(summaryText, nodes, host) {
+  const details = document.createElement("details");
+  details.className = "pro-options-accordion";
+  const summary = document.createElement("summary");
+  summary.textContent = summaryText;
+  details.append(summary);
+  nodes.filter(Boolean).forEach((node) => details.append(node));
+  host.append(details);
+  return details;
+}
+
+function ensureSimpleModeUi(form) {
+  const step2 = form.querySelector('[data-step="2"]');
+  const step3 = form.querySelector('[data-step="3"]');
+
+  if (step3 && !form.querySelector(".interior-quick-profiles")) {
+    const box = document.createElement("div");
+    box.className = "interior-quick-profiles";
+    box.innerHTML = `<p class="interior-quick-profiles__title">¿Cómo quieres aprovecharlo por dentro?</p><div class="interior-quick-profiles__list" data-profile-list></div>`;
+    step3.prepend(box);
+  }
+
+  if (step2 && !form.querySelector("[data-measure-accordion]")) {
+    const accordion = wrapAccordion(
+      "Ajustes finos de medición (mm y holgura de regletas)",
+      [form.querySelector(".unit-toggle"), form.querySelector("[data-regleta-field]")],
+      step2
+    );
+    accordion.dataset.measureAccordion = "";
+    const dims = step2.querySelector(".dims");
+    if (dims) step2.insertBefore(accordion, dims);
+  }
+
+  if (step3 && !form.querySelector("[data-finish-accordion]")) {
+    const accordion = wrapAccordion(
+      "Personalizar interior bicolor, tiradores y tipo de cajón",
+      [
+        form.bicolor?.closest(".field"),
+        form.querySelector("[data-cajones-tipo]"),
+        form.querySelector("[data-tirador-field]"),
+      ],
+      step3
+    );
+    accordion.dataset.finishAccordion = "";
+  }
+}
+
+function renderInteriorProfiles(form) {
+  const host = form.querySelector(".interior-quick-profiles");
+  const list = host?.querySelector("[data-profile-list]");
+  if (!host || !list) return;
+  const category = form.querySelector('input[name="category"]:checked')?.value || "";
+  const profiles = interiorProfiles(category, form.bodies?.value);
+  const active = host.dataset.activeProfile || "";
+  list.innerHTML = profiles
+    .map(
+      (profile) =>
+        `<button type="button" class="interior-quick-profiles__btn${profile.id === active ? " is-active" : ""}" data-interior-profile="${profile.id}">${profile.label}</button>`
+    )
+    .join("");
+}
+
+function applyInteriorProfile(form, profileId) {
+  const category = form.querySelector('input[name="category"]:checked')?.value || "";
+  const profile = interiorProfiles(category, form.bodies?.value).find((item) => item.id === profileId);
+  if (!profile) return;
+  if (form.shelves) form.shelves.value = String(profile.baldas);
+  if (form.drawers) form.drawers.value = String(profile.cajones);
+  if (form.rods) form.rods.value = String(profile.barras);
+  if (profile.doors) {
+    const doors = form.querySelector(`input[name="doors"][value="${profile.doors}"]`);
+    if (doors) doors.checked = true;
+  }
+  const host = form.querySelector(".interior-quick-profiles");
+  if (host) host.dataset.activeProfile = profile.id;
+}
+
+function shareHasCustomMeasure(state) {
+  if (!state) return false;
+  return state.unidadMedida === "mm" || Number(state.regletaSideCm ?? 2.5) !== 2.5;
+}
+
+function shareHasCustomFinish(state) {
+  if (!state) return false;
+  const tirador = state.tirador || "unero";
+  return Boolean(state.bicolor) || (state.cajonesTipo || "interiores") !== "interiores" || (tirador && tirador !== "unero");
+}
+
 function syncConditionalFields(form) {
   const altoWrap = form.querySelector("[data-alto-menor]");
   if (altoWrap) altoWrap.hidden = !form.techoInclinado?.checked;
@@ -506,8 +642,10 @@ export function initConfigurator(config) {
   const labels = [...form.querySelectorAll("[data-step-labels] li")];
   let step = 1;
   let lastSvg = "";
+  let userTouchedBays = false;
   const shared = readShareHash();
   const savedDraft = shared || loadDraft();
+  if (shared || savedDraft?.userTouchedBays) userTouchedBays = true;
 
   (config.categories || []).forEach((name, index) => {
     const label = document.createElement("label");
@@ -523,6 +661,15 @@ export function initConfigurator(config) {
   });
 
   ensureExtraFields(form, config);
+  ensureSimpleModeUi(form);
+  if (shared && shareHasCustomMeasure(shared)) {
+    const measureAccordion = form.querySelector("[data-measure-accordion]");
+    if (measureAccordion) measureAccordion.open = true;
+  }
+  if (shared && shareHasCustomFinish(shared)) {
+    const finishAccordion = form.querySelector("[data-finish-accordion]");
+    if (finishAccordion) finishAccordion.open = true;
+  }
 
   TEMPLATES.forEach((tpl) => {
     const btn = document.createElement("button");
@@ -562,8 +709,15 @@ export function initConfigurator(config) {
   }
 
   function refresh() {
+    if (!userTouchedBays) {
+      const widthCm = cmFromDisplay(form.width.value, currentUnit(form));
+      const suggested = suggestedBodies(widthCm);
+      if (suggested != null && form.bodies) form.bodies.value = String(suggested);
+    }
     syncConditionalFields(form);
+    renderInteriorProfiles(form);
     const state = readState(form, config);
+    state.userTouchedBays = userTouchedBays;
     saveDraft(state);
     const result = validateDraft(state);
     renderValidation(validationHost, result);
@@ -607,9 +761,18 @@ export function initConfigurator(config) {
     if (!bar) {
       bar = document.createElement("div");
       bar.className = "variants-bar";
-      panel.append(bar);
+      const accordion = document.createElement("details");
+      accordion.className = "pro-options-accordion";
+      accordion.dataset.variantsAccordion = "";
+      accordion.innerHTML = "<summary>Comparar varias ideas (Opciones A / B / C)</summary>";
+      accordion.append(bar);
+      panel.append(accordion);
     }
     const variants = readVariants();
+    const variantsAccordion = bar.closest("details.pro-options-accordion");
+    if (variantsAccordion && ["A", "B", "C"].some((slot) => variants[slot])) {
+      variantsAccordion.open = true;
+    }
     bar.innerHTML = ["A", "B", "C"]
       .map((slot) => {
         const saved = variants[slot];
@@ -636,6 +799,7 @@ export function initConfigurator(config) {
         const saved = readVariants()[btn.getAttribute("data-load-variant")];
         if (!saved?.state) return;
         applyState(formEl, saved.state);
+        userTouchedBays = true;
         refresh();
       });
     });
@@ -689,8 +853,25 @@ export function initConfigurator(config) {
     const pill = event.target.closest("[data-autofix]");
     if (!pill) return;
     const patch = pill._patch || {};
-    if (patch.cuerpos != null && form.bodies) form.bodies.value = patch.cuerpos;
+    if (patch.cuerpos != null && form.bodies) {
+      form.bodies.value = patch.cuerpos;
+      userTouchedBays = true;
+    }
     if (patch.fondo != null) setMeasureValue(form, "depth", patch.fondo);
+    refresh();
+  });
+
+  form.bodies?.addEventListener("input", () => {
+    userTouchedBays = true;
+  });
+  form.bodies?.addEventListener("change", () => {
+    userTouchedBays = true;
+  });
+
+  form.addEventListener("click", (event) => {
+    const profileBtn = event.target.closest("[data-interior-profile]");
+    if (!profileBtn) return;
+    applyInteriorProfile(form, profileBtn.getAttribute("data-interior-profile"));
     refresh();
   });
 
@@ -778,6 +959,9 @@ export function initConfigurator(config) {
       unidadMedida: "cm",
     });
     form.dataset.unit = "cm";
+    userTouchedBays = false;
+    const profileHost = form.querySelector(".interior-quick-profiles");
+    if (profileHost) delete profileHost.dataset.activeProfile;
     syncUnitControls(form);
     renderPhotoPreview(form);
     draftBanner.classList.add("hidden");
@@ -789,6 +973,7 @@ export function initConfigurator(config) {
     const preset = event.detail;
     if (!preset) return;
     applyState(form, presetToState(preset));
+    userTouchedBays = true;
     syncConditionalFields(form);
     showStep(2);
     refresh();

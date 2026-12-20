@@ -383,6 +383,30 @@ async function prepareCloudLead(state, config, svg, contact, includePrompt) {
   return { leadId, codigoCorto };
 }
 
+function isWorkshopMode() {
+  return (
+    new URLSearchParams(window.location.search).get("modo") === "taller" ||
+    Boolean(localStorage.getItem("crealo-sb-auth"))
+  );
+}
+
+function showPostSendGuide() {
+  const host = document.querySelector('[data-step="5"]') || document.querySelector(".viewer-actions")?.parentElement;
+  if (!host) return;
+  let guide = host.querySelector(".post-send-guide");
+  if (!guide) {
+    guide = document.createElement("div");
+    guide.className = "post-send-guide";
+    guide.innerHTML = `
+      <p>1. Ficha lista: ya hemos abierto tu chat con el taller (sin compromiso ni pago online).</p>
+      <p>2. Último gesto: pulsa Enviar en WhatsApp y, si tienes a mano la foto del rincón en tu galería, adjúntala en el chat para que Alexander valide el encaje.</p>`;
+    const actions = host.querySelector(".viewer-actions");
+    if (actions) actions.after(guide);
+    else host.append(guide);
+  }
+  guide.hidden = false;
+}
+
 function ensureExportButtons() {
   ensureLeadFields();
   const actions = document.querySelector(".viewer-actions");
@@ -392,7 +416,13 @@ function ensureExportButtons() {
     csv.type = "button";
     csv.className = "btn btn--ghost btn-csv";
     csv.textContent = "Pre-despiece taller (.csv)";
+    csv.hidden = !isWorkshopMode();
+    csv.style.display = isWorkshopMode() ? "" : "none";
     actions.append(csv);
+  } else {
+    const csv = actions.querySelector(".btn-csv");
+    csv.hidden = !isWorkshopMode();
+    csv.style.display = isWorkshopMode() ? "" : "none";
   }
   if (!actions.querySelector(".btn-compare-wa")) {
     const compare = document.createElement("button");
@@ -410,6 +440,10 @@ export function bindExportActions({ getState, getConfig, getSvg, getIncludePromp
   const csvBtn = document.querySelector(".btn-csv");
   const compareBtn = document.querySelector(".btn-compare-wa");
   const status = document.querySelector("[data-send-status]");
+  if (csvBtn) {
+    csvBtn.hidden = !isWorkshopMode();
+    csvBtn.style.display = isWorkshopMode() ? "" : "none";
+  }
 
   const setStatus = (text) => {
     if (status) status.textContent = text;
@@ -465,6 +499,7 @@ export function bindExportActions({ getState, getConfig, getSvg, getIncludePromp
     }
     window.open(href, "_blank", "noopener,noreferrer");
     setStatus("Se abrió WhatsApp. Adjunta la foto original del hueco y, si puedes, el PNG del croquis.");
+    showPostSendGuide();
   });
 
   const syncCompare = () => {
