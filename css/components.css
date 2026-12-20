@@ -227,6 +227,50 @@
   border: 1px solid var(--line);
 }
 
+.cad-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.65rem;
+  max-width: 100%;
+}
+
+.cad-toolbar__btn {
+  appearance: none;
+  border: 1px solid rgba(35, 31, 29, 0.28);
+  background: #f2ece1;
+  color: #231f1d;
+  border-radius: 999px;
+  padding: 0.28rem 0.7rem;
+  font: inherit;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.cad-toolbar__btn.is-active {
+  background: #231f1d;
+  border-color: #231f1d;
+  color: #faf7f2;
+}
+
+.cad-toolbar__scale.is-active {
+  background: #3d5a45;
+  border-color: #3d5a45;
+  color: #faf7f2;
+}
+
+.cad-toolbar__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 760px) {
+  .cad-toolbar {
+    width: 100%;
+  }
+}
+
 .draft-banner,
 .measure-guide,
 .scope-note {

@@ -1,3 +1,13 @@
+import { doorLeafCount, recommendedThicknessMm } from "./carpentry-validator.js";
+
+const viewer = {
+  mode: "interior",
+  showScale: true,
+  host: null,
+  state: null,
+  disclaimer: "",
+};
+
 function num(value, fallback = 0) {
   const n = Number(value);
   return Number.isFinite(n) ? n : fallback;
@@ -20,12 +30,48 @@ function wrapDisclaimer(text, maxChars = 52) {
   return lines.slice(0, 3);
 }
 
+function escapeXml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function hasValidMeasures(state) {
+  return num(state?.width) >= 20 && num(state?.height) >= 20 && num(state?.depth) >= 15;
+}
+
+function hangerMarks(cx, cy) {
+  return [-10, 0, 10]
+    .map(
+      (dx) =>
+        `<path d="M${cx + dx} ${cy} v4 m-4 0 h8 l-2.2 7 h-3.6 z" fill="none" stroke="#3D5A45" stroke-width="0.9"/>`
+    )
+    .join("");
+}
+
+function humanSilhouette(x, floorY, scale) {
+  const h = 170 * scale;
+  const head = 11 * scale;
+  const top = floorY - h;
+  return `
+    <g opacity="0.45" stroke="#3D5A45" fill="none" stroke-width="1.4">
+      <circle cx="${x}" cy="${top + head}" r="${head * 0.72}" />
+      <path d="M${x} ${top + head * 1.7} v${h * 0.38} m0 0 l${-9 * scale} ${h * 0.28} m${9 * scale} ${-h * 0.28} l${9 * scale} ${h * 0.28}" />
+      <path d="M${x - 12 * scale} ${top + h * 0.42} h${24 * scale}" />
+    </g>
+    <line x1="${x + 16}" y1="${top}" x2="${x + 16}" y2="${floorY}" stroke="#3D5A45" stroke-width="1"/>
+    <text x="${x + 20}" y="${(top + floorY) / 2}" font-size="10" fill="#3D5A45">170 cm</text>
+  `;
+}
+
 export function renderFurnitureSvg(state, disclaimer) {
   const width = num(state.width, 0);
   const height = num(state.height, 0);
   const depth = num(state.depth, 0);
 
-  if (width < 20 || height < 20 || depth < 15) {
+  if (!hasValidMeasures(state)) {
     return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" role="img" aria-label="Croquis pendiente de medidas">
   <rect width="360" height="220" fill="#FAF7F2"/>
@@ -40,102 +86,214 @@ export function renderFurnitureSvg(state, disclaimer) {
   const rods = Math.max(0, num(state.rods, 0));
   const doors = state.doors || "abatibles";
   const fill = state.finishHex || "#C89D6C";
+  const fit = state.fit || "empotrado";
+  const obstacles = state.obstacles || [];
+  const thicknessMm = recommendedThicknessMm(state);
+  const thicknessCm = thicknessMm / 10;
+  const leaves = doorLeafCount(state);
+  const leafCm = width / leaves;
+  const mode = doors === "abierto" ? "interior" : viewer.mode;
+  const showScale = viewer.showScale;
 
-  const padX = 58;
+  const figureSlot = showScale ? 52 : 0;
+  const padX = 58 + figureSlot;
   const padY = 40;
   const elevW = 340;
   const elevH = 320;
-  const scale = Math.min((elevW - padX - 24) / width, (elevH - padY - 28) / height);
+  const scale = Math.min((elevW - 36) / width, (elevH - padY - 28) / Math.max(height, showScale ? 170 : height));
   const boxW = width * scale;
   const boxH = height * scale;
   const x = padX;
-  const y = padY;
+  const y = padY + (showScale ? Math.max(0, 170 * scale - boxH) : 0);
+  const floorY = y + boxH;
+  const t = Math.max(1.2, thicknessCm * scale);
+  const plinth = 7 * scale;
+  const joint = Math.max(0.8, 0.3 * scale);
+  const filler = 2.5 * scale;
 
-  const bodyW = boxW / bodies;
-  let interior = "";
+  let carcass = `<rect x="${x}" y="${y}" width="${boxW}" height="${boxH}" fill="${fill}" fill-opacity="0.28" stroke="#231F1D" stroke-width="1.6"/>`;
+  carcass += `<rect x="${x}" y="${floorY - plinth}" width="${boxW}" height="${plinth}" fill="#231F1D" fill-opacity="0.12" stroke="#231F1D" stroke-width="0.8"/>`;
 
-  for (let i = 1; i < bodies; i += 1) {
-    const bx = x + bodyW * i;
-    interior += `<line x1="${bx}" y1="${y}" x2="${bx}" y2="${y + boxH}" stroke="#231F1D" stroke-width="1.4" />`;
+  if (fit === "empotrado") {
+    carcass = `
+      <rect x="${x - filler}" y="${y}" width="${filler}" height="${boxH}" fill="url(#ajuste-hatch)" stroke="#9A5B25" stroke-opacity="0.45"/>
+      <rect x="${x + boxW}" y="${y}" width="${filler}" height="${boxH}" fill="url(#ajuste-hatch)" stroke="#9A5B25" stroke-opacity="0.45"/>
+      <text x="${x - filler / 2}" y="${y - 6}" text-anchor="middle" font-size="8" fill="#9A5B25">ajuste</text>
+      <text x="${x + boxW + filler / 2}" y="${y - 6}" text-anchor="middle" font-size="8" fill="#9A5B25">ajuste</text>
+      ${carcass}
+    `;
   }
 
-  if (shelves > 0) {
-    for (let s = 1; s <= shelves; s += 1) {
-      const sy = y + (boxH * s) / (shelves + 1);
-      interior += `<line x1="${x + 3}" y1="${sy}" x2="${x + boxW - 3}" y2="${sy}" stroke="#3D5A45" stroke-width="1.2" />`;
+  if (fit === "bajo-escalera") {
+    const drop = boxH * 0.28;
+    const x0 = x + boxW * (2 / 3);
+    carcass += `
+      <path d="M${x0} ${y} L${x + boxW} ${y + drop} L${x + boxW} ${y} Z" fill="#F2ECE1" stroke="#9A5B25" stroke-dasharray="3 3"/>
+      <text x="${x + boxW - 4}" y="${y + drop + 12}" text-anchor="end" font-size="9" fill="#9A5B25">pendiente 28 %</text>
+    `;
+  }
+
+  let drawing = "";
+  if (mode === "interior") {
+    drawing += `<rect x="${x + t}" y="${y + t}" width="${Math.max(0, boxW - 2 * t)}" height="${Math.max(0, boxH - plinth - 2 * t)}" fill="#FAF7F2" fill-opacity="0.55"/>`;
+    drawing += `<text x="${x + 4}" y="${y + 12}" font-size="9" fill="#3D5A45">${thicknessMm} mm</text>`;
+    const innerW = boxW - 2 * t;
+    const bodyW = innerW / bodies;
+    const innerCm = Math.max(0, (width - thicknessCm * (bodies + 1)) / bodies);
+    for (let i = 0; i <= bodies; i += 1) {
+      const bx = x + t + bodyW * i;
+      drawing += `<rect x="${bx - t / 2}" y="${y + t}" width="${t}" height="${Math.max(0, boxH - plinth - 2 * t)}" fill="#231F1D" fill-opacity="0.55"/>`;
+    }
+    for (let i = 0; i < bodies; i += 1) {
+      const bx = x + t + bodyW * i;
+      drawing += `<text x="${bx + bodyW / 2}" y="${floorY - plinth - 4}" text-anchor="middle" font-size="9" fill="#1C1917">${innerCm.toFixed(1)} cm</text>`;
+      if (shelves > 0) {
+        for (let s = 1; s <= shelves; s += 1) {
+          const sy = y + t + ((boxH - plinth - 2 * t) * s) / (shelves + 1);
+          drawing += `<rect x="${bx + 1}" y="${sy}" width="${Math.max(0, bodyW - 2)}" height="${Math.max(1.2, t * 0.7)}" fill="#3D5A45" fill-opacity="0.7"/>`;
+        }
+      }
+      if (rods > 0 && i < rods) {
+        const ry = y + t + (boxH - plinth) * 0.22;
+        drawing += `<line x1="${bx + 6}" y1="${ry}" x2="${bx + bodyW - 6}" y2="${ry}" stroke="#9A5B25" stroke-width="2"/>`;
+        drawing += hangerMarks(bx + bodyW / 2, ry);
+      }
+    }
+    if (drawers > 0) {
+      const drawerH = Math.min(20, (boxH - plinth) / (drawers + 3));
+      for (let d = 0; d < drawers; d += 1) {
+        const dy = floorY - plinth - drawerH * (d + 1) - 3;
+        drawing += `<rect x="${x + t + 4}" y="${dy}" width="${boxW - 2 * t - 8}" height="${drawerH - 3}" fill="none" stroke="#231F1D"/>`;
+        drawing += `<path d="M${x + boxW / 2 - 7} ${dy + 3} h14" stroke="#9A5B25" stroke-width="1.4"/>`;
+      }
+    }
+  } else {
+    drawing += `<rect x="${x + joint}" y="${y + joint}" width="${boxW - 2 * joint}" height="${boxH - plinth - joint}" fill="${fill}" fill-opacity="0.82" stroke="#231F1D" stroke-width="1.2"/>`;
+    const leafW = (boxW - 2 * joint) / leaves;
+    for (let i = 0; i < leaves; i += 1) {
+      const lx = x + joint + leafW * i;
+      drawing += `<rect x="${lx}" y="${y + joint}" width="${leafW}" height="${boxH - plinth - joint}" fill="none" stroke="#231F1D" stroke-width="1"/>`;
+      drawing += `<line x1="${lx + leafW - 6}" y1="${y + boxH * 0.38}" x2="${lx + leafW - 6}" y2="${y + boxH * 0.52}" stroke="#231F1D" stroke-width="1.3"/>`;
+      if (doors === "abatibles") {
+        const hingeLeft = i % 2 === 0;
+        const hx = hingeLeft ? lx + 3 : lx + leafW - 3;
+        const sx = hingeLeft ? lx + leafW - 4 : lx + 4;
+        drawing += `<path d="M${sx} ${y + boxH - plinth - 8} Q ${(lx + leafW / 2).toFixed(1)} ${y + boxH * 0.45} ${hx} ${y + 14}" fill="none" stroke="#9A5B25" stroke-dasharray="4 3"/>`;
+      }
+    }
+    if (doors === "correderas") {
+      const midY = y + (boxH - plinth) * 0.5;
+      drawing += `<path d="M${x + 16} ${midY} h28 m-8 -5 l8 5 l-8 5" fill="none" stroke="#9A5B25" stroke-width="1.4"/>`;
+      drawing += `<path d="M${x + boxW - 16} ${midY} h-28 m8 -5 l-8 5 l8 5" fill="none" stroke="#9A5B25" stroke-width="1.4"/>`;
+    }
+    if (height >= 240) {
+      const altilloY = y + 45 * scale;
+      drawing += `<line x1="${x + joint}" y1="${altilloY}" x2="${x + boxW - joint}" y2="${altilloY}" stroke="#231F1D" stroke-width="1.2"/>`;
+      drawing += `<text x="${x + boxW - 6}" y="${altilloY - 4}" text-anchor="end" font-size="9" fill="#3D5A45">altillo 45 cm</text>`;
     }
   }
 
-  if (rods > 0) {
-    const ry = y + boxH * 0.28;
-    interior += `<line x1="${x + 10}" y1="${ry}" x2="${x + boxW - 10}" y2="${ry}" stroke="#9A5B25" stroke-width="2.4" />`;
-  }
-
-  if (drawers > 0) {
-    const drawerH = Math.min(22, boxH / (drawers + 2));
-    for (let d = 0; d < drawers; d += 1) {
-      const dy = y + boxH - drawerH * (d + 1) - 4;
-      interior += `<rect x="${x + 6}" y="${dy}" width="${boxW - 12}" height="${drawerH - 3}" fill="none" stroke="#231F1D" />`;
-    }
-  }
-
-  let doorMarks = "";
-  if (doors === "abatibles") {
-    doorMarks = `<path d="M${x + 8} ${y + boxH - 8} Q ${x + boxW * 0.35} ${y + boxH * 0.55} ${x + boxW * 0.48} ${y + 12}" fill="none" stroke="#9A5B25" stroke-dasharray="3 3" />`;
-  } else if (doors === "correderas") {
-    doorMarks = `<line x1="${x + boxW * 0.5}" y1="${y + 6}" x2="${x + boxW * 0.5}" y2="${y + boxH - 6}" stroke="#9A5B25" stroke-width="2" />`;
-  }
-
-  const planY = elevH + 28;
-  const planScale = Math.min(180 / width, 70 / depth);
+  const planY = Math.max(floorY, padY + (showScale ? 170 * scale : 0)) + 36;
+  const planScale = Math.min(200 / width, 78 / depth);
   const planW = width * planScale;
   const planD = depth * planScale;
   const planX = padX;
+  let plan = `<rect x="${planX}" y="${planY}" width="${planW}" height="${planD}" fill="${fill}" fill-opacity="0.35" stroke="#231F1D"/>`;
 
-  let swing = "";
-  if (doors === "abatibles") {
-    swing = `<path d="M${planX} ${planY + planD} A ${planD} ${planD} 0 0 1 ${planX + planD} ${planY}" fill="none" stroke="#9A5B25" />`;
-  } else if (doors === "correderas") {
-    swing = `<line x1="${planX}" y1="${planY + planD + 6}" x2="${planX + planW}" y2="${planY + planD + 6}" stroke="#9A5B25" />`;
+  if (obstacles.includes("rodapie")) {
+    const notch = Math.max(4, 2.5 * planScale);
+    plan += `<path d="M${planX} ${planY} h${notch} v${notch} h${-notch} z" fill="#FAF7F2" stroke="#9A5B25"/>`;
+    plan += `<path d="M${planX + planW} ${planY} h${-notch} v${notch} h${notch} z" fill="#FAF7F2" stroke="#9A5B25"/>`;
   }
 
+  let planNote = `fondo ${depth} cm · ${doors}`;
+  if (doors === "abatibles") {
+    const leafPlan = planW / leaves;
+    for (let i = 0; i < leaves; i += 1) {
+      const hx = planX + leafPlan * i;
+      const r = leafPlan;
+      plan += `<path d="M${hx} ${planY + planD} A ${r} ${r} 0 0 1 ${hx + r} ${planY + planD - r}" fill="none" stroke="#9A5B25"/>`;
+    }
+    planNote = `apertura +${leafCm.toFixed(1)} cm`;
+  } else if (doors === "correderas") {
+    const rail = 8 * planScale;
+    plan += `<line x1="${planX + 2}" y1="${planY + planD - rail}" x2="${planX + planW - 2}" y2="${planY + planD - rail}" stroke="#9A5B25"/>`;
+    plan += `<line x1="${planX + 2}" y1="${planY + planD - rail / 2}" x2="${planX + planW - 2}" y2="${planY + planD - rail / 2}" stroke="#9A5B25"/>`;
+    planNote = `carril interior 8 cm · fondo ${depth} cm`;
+  }
+
+  const vbW = Math.max(400, x + boxW + 36);
+  const vbH = planY + planD + 78;
   const disclaimerLines = wrapDisclaimer(disclaimer)
     .map(
       (line, index) =>
-        `<text x="20" y="${498 + index * 12}" font-size="9" fill="#5c534c">${escapeXml(line)}</text>`
+        `<text x="20" y="${vbH - 28 + index * 11}" font-size="9" fill="#5c534c">${escapeXml(line)}</text>`
     )
     .join("");
 
-  const svg = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 540" role="img" aria-label="Croquis 2D del mueble">
-  <rect width="380" height="540" fill="#FAF7F2"/>
-  <text x="20" y="22" font-family="Georgia, serif" font-size="13" fill="#231F1D">Alzado frontal acotado</text>
-  <rect x="${x}" y="${y}" width="${boxW}" height="${boxH}" fill="${fill}" fill-opacity="0.55" stroke="#231F1D" stroke-width="2"/>
-  ${interior}
-  ${doorMarks}
-  <text x="${x + boxW / 2}" y="${y + boxH + 18}" text-anchor="middle" font-size="12" fill="#1C1917">${width} cm</text>
-  <text x="${x - 8}" y="${y + boxH / 2}" text-anchor="end" font-size="12" fill="#1C1917">${height} cm</text>
-  <text x="20" y="${planY - 8}" font-family="Georgia, serif" font-size="13" fill="#231F1D">Mini-planta · fondo y apertura</text>
-  <rect x="${planX}" y="${planY}" width="${planW}" height="${planD}" fill="${fill}" fill-opacity="0.4" stroke="#231F1D"/>
-  ${swing}
-  <text x="${planX + planW / 2}" y="${planY + planD + 20}" text-anchor="middle" font-size="12" fill="#1C1917">fondo ${depth} cm · ${doors}</text>
+  const figure = showScale ? humanSilhouette(28, floorY, scale) : "";
+  const title = mode === "frentes" ? "Alzado · frentes" : "Alzado · interior";
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}" role="img" aria-label="Croquis 2D del mueble">
+  <defs>
+    <pattern id="ajuste-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#9A5B25" stroke-opacity="0.25" stroke-width="1.4"/>
+    </pattern>
+  </defs>
+  <rect width="${vbW}" height="${vbH}" fill="#FAF7F2"/>
+  <text x="20" y="22" font-family="Georgia, serif" font-size="13" fill="#231F1D">${title}</text>
+  ${figure}
+  ${carcass}
+  ${drawing}
+  <text x="${x + boxW / 2}" y="${floorY + 16}" text-anchor="middle" font-size="12" fill="#1C1917">${width} cm</text>
+  <text x="${x - 10}" y="${y + boxH / 2}" text-anchor="end" font-size="12" fill="#1C1917">${height} cm</text>
+  <text x="20" y="${planY - 10}" font-family="Georgia, serif" font-size="13" fill="#231F1D">Mini-planta · fondo y apertura</text>
+  ${plan}
+  <text x="${planX + planW / 2}" y="${planY + planD + 18}" text-anchor="middle" font-size="12" fill="#1C1917">${planNote}</text>
   ${disclaimerLines}
 </svg>`;
-
-  return svg;
 }
 
-function escapeXml(value) {
-  return String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+function toolbarMarkup(state) {
+  const frontsDisabled = (state?.doors || "abatibles") === "abierto";
+  if (frontsDisabled) viewer.mode = "interior";
+  const interiorActive = viewer.mode === "interior" ? " is-active" : "";
+  const frontsActive = viewer.mode === "frentes" ? " is-active" : "";
+  const scaleActive = viewer.showScale && hasValidMeasures(state) ? " is-active" : "";
+  return `<div class="cad-toolbar" role="toolbar" aria-label="Vistas del croquis">
+    <button type="button" class="cad-toolbar__btn${interiorActive}" data-cad-mode="interior">Interior</button>
+    <button type="button" class="cad-toolbar__btn${frontsActive}" data-cad-mode="frentes" ${frontsDisabled ? "disabled" : ""}>Frentes</button>
+    <button type="button" class="cad-toolbar__btn cad-toolbar__scale${scaleActive}" data-cad-scale aria-pressed="${viewer.showScale && hasValidMeasures(state)}">Escala 1,70 m</button>
+  </div>`;
+}
+
+function bindToolbar(host) {
+  host.querySelectorAll("[data-cad-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (btn.disabled) return;
+      viewer.mode = btn.getAttribute("data-cad-mode");
+      paint(host, viewer.state, viewer.disclaimer);
+    });
+  });
+  host.querySelector("[data-cad-scale]")?.addEventListener("click", () => {
+    viewer.showScale = !viewer.showScale;
+    paint(host, viewer.state, viewer.disclaimer);
+  });
+}
+
+function paint(host, state, disclaimer) {
+  const svg = renderFurnitureSvg(state, disclaimer);
+  host.innerHTML = toolbarMarkup(state) + svg.replace(/^<\?xml[^>]*>/, "");
+  bindToolbar(host);
+  return svg;
 }
 
 export function mountSvg(host, state, disclaimer) {
   if (!host) return "";
-  const svg = renderFurnitureSvg(state, disclaimer);
-  host.innerHTML = svg.replace(/^<\?xml[^>]*>/, "");
-  return svg;
+  viewer.host = host;
+  viewer.state = state;
+  viewer.disclaimer = disclaimer;
+  if (hasValidMeasures(state) && viewer.showScale == null) viewer.showScale = true;
+  return paint(host, state, disclaimer);
 }

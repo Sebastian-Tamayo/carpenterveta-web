@@ -13,6 +13,11 @@ const MIN_DEPTH = {
   "Aparadores, recibidores y cabeceros": 35,
 };
 
+const WARDROBE_CATEGORIES = [
+  "Armarios empotrados y vestidores",
+  "Armarios bajo escalera y buhardillas",
+];
+
 export function minUsefulDepthCm(category) {
   return MIN_DEPTH[category] ?? 30;
 }
@@ -27,6 +32,12 @@ export function recommendedThicknessMm(state) {
   const isTable = state.category === "Mesas macizas y escritorios a medida";
   if (isTable || span > 80) return LIMITS.thicknessHeavyMm;
   return LIMITS.thicknessStdMm;
+}
+
+export function doorLeafCount(state) {
+  const bodies = Math.max(1, Number(state.bodies) || 1);
+  if (state.doors === "correderas") return Math.max(2, bodies);
+  return bodies;
 }
 
 export function validateDraft(state) {
@@ -73,6 +84,38 @@ export function validateDraft(state) {
   }
   if (state.obstacles?.includes("vigas")) {
     warnings.push("Hay vigas: el croquis no resuelve el recorte; lo define la medición.");
+  }
+
+  const isWardrobe = WARDROBE_CATEGORIES.includes(state.category);
+  if (isWardrobe && state.doors === "correderas" && depth && depth < 62) {
+    warnings.push(
+      "Puertas correderas con fondo justo: el doble carril consume 7-8 cm. Conviene un fondo total de 62-65 cm o pasar a puertas abatibles para que las perchas no rocen."
+    );
+  }
+
+  if (state.doors === "abatibles" && width) {
+    const leafCm = width / doorLeafCount(state);
+    if (leafCm > 60) {
+      warnings.push(
+        `Ancho de hoja abatible ${leafCm.toFixed(1)} cm: supera 60 cm. Añade una hoja más (óptimo 45-55 cm por puerta) para proteger bisagras y reducir el radio de paso.`
+      );
+    }
+  }
+
+  if (height && height > 235) {
+    warnings.push(
+      "Altura elevada: conviene dividir con maletero o altillo superior, o montar 4-5 bisagras por hoja, para evitar alabeo y facilitar el acceso a la vivienda."
+    );
+  }
+
+  const needsCableNote =
+    state.category === "Muebles de salón y paneles TV" ||
+    state.category === "Mesas macizas y escritorios a medida" ||
+    state.obstacles?.includes("enchufes");
+  if (needsCableNote) {
+    warnings.push(
+      "Electrificación: en la medición de taller se define la posición exacta de pasacables fresados y registros traseros."
+    );
   }
 
   return {
