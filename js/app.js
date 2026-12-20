@@ -2,6 +2,7 @@ import { initBeforeAfter } from "./before-after.js";
 import { initInstaEmbeds } from "./insta-embeds.js";
 import { initConfigurator } from "./configurator.js";
 import { bindExportActions, isPending, whatsappHref } from "./export-order.js";
+import { fetchPublicPortfolio, initSupabaseConfig, isSupabaseEnabled } from "./supabase-lite.js";
 
 function setText(selector, value) {
   document.querySelectorAll(selector).forEach((node) => {
@@ -262,9 +263,70 @@ async function loadConfig() {
   return response.json();
 }
 
+function galleryFromRow(row) {
+  return {
+    id: row.id || row.src || row.imagen_url,
+    title: row.titulo || row.title || "Pieza de taller",
+    category: row.categoria || row.category || "",
+    finish: row.acabado || row.finish || "",
+    dimensions: row.medidas || row.dimensions || "",
+    src: row.imagen_url || row.src || "",
+    alt: row.alt || row.titulo || row.title || "Pieza de taller",
+  };
+}
+
+function pairFromRow(row) {
+  return {
+    before: row.imagen_antes_url || row.before || "",
+    after: row.imagen_despues_url || row.after || "",
+    title: row.titulo || row.title || "",
+    details: row.detalles || row.details || row.medidas || "",
+  };
+}
+
+function mergeByKey(base, extra, keyFn) {
+  const seen = new Set();
+  const merged = [];
+  [...(base || []), ...(extra || [])].forEach((item) => {
+    const key = keyFn(item);
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    merged.push(item);
+  });
+  return merged;
+}
+
+async function hydratePortfolio(config) {
+  if (!isSupabaseEnabled()) return;
+  const rows = await fetchPublicPortfolio();
+  if (!rows.length) return;
+
+  const gallery = mergeByKey(
+    config.portfolioGallery || [],
+    rows.filter((row) => row.tipo === "galeria").map(galleryFromRow),
+    (item) => item.src || item.id
+  );
+  fillGallery(gallery);
+
+  const pairs = mergeByKey(
+    config.portfolioBeforeAfter || [],
+    rows.filter((row) => row.tipo === "antes_despues").map(pairFromRow),
+    (item) => `${item.before}|${item.after}`
+  );
+  initBeforeAfter(pairs);
+
+  const reels = mergeByKey(
+    config.socials?.featuredReels || [],
+    rows.filter((row) => row.tipo === "reel").map((row) => row.reel_url).filter(Boolean),
+    (url) => url
+  );
+  initInstaEmbeds(reels);
+}
+
 async function main() {
   bindNav();
   const config = await loadConfig();
+  initSupabaseConfig(config.supabase);
   applyPalette(config.brand?.palette);
   bindContacts(config);
   fillCategories(config.categories, config.categoryNotes);
@@ -286,6 +348,7 @@ async function main() {
     });
   }
   document.documentElement.dataset.configLoaded = "true";
+  hydratePortfolio(config);
 }
 
 main().catch((error) => {

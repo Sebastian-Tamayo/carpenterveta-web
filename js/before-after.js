@@ -1,5 +1,5 @@
 function isWebp(path) {
-  return typeof path === "string" && path.toLowerCase().endsWith(".webp");
+  return typeof path === "string" && path.toLowerCase().includes(".webp");
 }
 
 export function initBeforeAfter(pairs) {
@@ -13,11 +13,13 @@ export function initBeforeAfter(pairs) {
 
   if (valid.length === 0) {
     section.classList.add("hidden");
+    section.hidden = true;
     host.replaceChildren();
     return;
   }
 
   section.classList.remove("hidden");
+  section.hidden = false;
   host.replaceChildren();
 
   valid.forEach((item, index) => {

@@ -120,5 +120,11 @@
   ],
   "portfolioBeforeAfter": [],
   "portfolioGallery": [],
-  "legalDisclaimerPlano": "Croquis técnico 2D orientativo generado en Créalo — Sujeto a verificación de escuadras, desplomes y medición oficial de taller."
+  "legalDisclaimerPlano": "Croquis técnico 2D orientativo generado en Créalo — Sujeto a verificación de escuadras, desplomes y medición oficial de taller.",
+  "supabase": {
+    "url": "",
+    "anonKey": "",
+    "bucketLeads": "crealo-leads",
+    "bucketPortfolio": "crealo-portfolio"
+  }
 }

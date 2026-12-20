@@ -5,4 +5,7 @@
 - Ahorro de tokens: Edita únicamente los 1 a 3 archivos `@ruta` indicados en cada prompt. No escanees carpetas ignoradas ni crees archivos `.md`.
 - Multimedia: Prohibido alojar vídeos en el repo. Vídeos solo por URL pública de redes con carga diferida. Imágenes locales en `.webp` con `loading="lazy"` y `decoding="async"`.
 - Sin cobros ni facturación (No-SIF): La web solo genera croquis 2D orientativos de mobiliario y fichas preliminares sujetas a medición oficial de taller.
+- Persistencia progresiva con Supabase Free (UE) vía `fetch` nativo en `js/supabase-lite.js`. Prohibido añadir `package.json`, `node_modules` o `@supabase/supabase-js` por CDN.
+- En cliente solo existen `supabase.url` y `supabase.anonKey` públicos. Prohibido incluir claves `service_role`. En `solicitudes_taller`, el anónimo inserta con `Prefer: return=minimal` y `crypto.randomUUID()` sin permiso `SELECT`.
+- Si `supabase.url` o `supabase.anonKey` están vacíos o falla la red, `#cfg`, la descarga PNG y `wa.me` siguen funcionando sin errores bloqueantes.
 - Respuestas del agente: Aplica solo el código solicitado, sin explicaciones teóricas ni resúmenes largos.

@@ -1,5 +1,12 @@
 import { calculateCabinetMetrics, calculateWorkshopSpecs } from "./carpentry-validator.js";
 import { buildShareUrl, computeDespiece } from "./configurator.js";
+import {
+  canvasToWebpBlob,
+  getSupabaseBuckets,
+  insertLeadRecord,
+  isSupabaseEnabled,
+  uploadStorageObject,
+} from "./supabase-lite.js";
 
 function digits(e164) {
   return String(e164 || "").replace(/\D/g, "");
@@ -142,7 +149,7 @@ function wrapText(ctx, text, maxWidth) {
   return lines;
 }
 
-export async function exportSvgPng(svgMarkup, filename = "crealo-ficha-taller.png", state = null) {
+async function renderWorkshopCanvas(svgMarkup, state = null) {
   const blob = new Blob([svgMarkup], { type: "image/svg+xml;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const svgImage = await loadImage(url);
@@ -213,7 +220,11 @@ export async function exportSvgPng(svgMarkup, filename = "crealo-ficha-taller.pn
   ctx.fillStyle = "#5c534c";
   const fecha = new Date().toLocaleDateString("es-ES");
   ctx.fillText(`${fecha} · Croquis preliminar. La medición final se hace en taller.`, 40, 972);
+  return canvas;
+}
 
+export async function exportSvgPng(svgMarkup, filename = "crealo-ficha-taller.png", state = null) {
+  const canvas = await renderWorkshopCanvas(svgMarkup, state);
   const png = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   const pngFile = new File([png], filename, { type: "image/png" });
 
@@ -274,7 +285,96 @@ function savedVariants() {
   }
 }
 
+function ensureLeadFields() {
+  const host = document.querySelector('[data-step="5"]') || document.querySelector(".viewer-actions")?.parentElement;
+  if (!host || host.querySelector("[data-lead-fields]")) return;
+  const box = document.createElement("div");
+  box.dataset.leadFields = "";
+  box.className = "lead-fields";
+  box.innerHTML = `
+    <div class="field">
+      <label for="cliente_nombre">Nombre</label>
+      <input id="cliente_nombre" name="cliente_nombre" type="text" autocomplete="name" />
+    </div>
+    <div class="field">
+      <label for="cliente_telefono">Teléfono</label>
+      <input id="cliente_telefono" name="cliente_telefono" type="tel" autocomplete="tel" />
+    </div>
+    <div class="field">
+      <label for="cliente_zona">Ciudad o C.P.</label>
+      <input id="cliente_zona" name="cliente_zona" type="text" autocomplete="postal-code" />
+    </div>
+    <label class="check">
+      <input type="checkbox" name="consentimiento_rgpd" />
+      Acepto el envío de mis medidas y foto del hueco a Créalo únicamente para estudiar mi presupuesto a medida.
+    </label>`;
+  const actions = host.querySelector(".viewer-actions");
+  if (actions) actions.before(box);
+  else host.append(box);
+}
+
+function readLeadContact() {
+  return {
+    cliente_nombre: document.querySelector("#cliente_nombre")?.value.trim() || "",
+    cliente_telefono: document.querySelector("#cliente_telefono")?.value.trim() || "",
+    cliente_zona: document.querySelector("#cliente_zona")?.value.trim() || "",
+    consentimiento_rgpd: Boolean(document.querySelector("[name=consentimiento_rgpd]")?.checked),
+  };
+}
+
+function withTimeout(promise, ms) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      window.setTimeout(() => reject(new Error("timeout")), ms);
+    }),
+  ]);
+}
+
+async function prepareCloudLead(state, config, svg, contact) {
+  const leadId = crypto.randomUUID();
+  const codigoCorto = `CR-${leadId.slice(0, 4).toUpperCase()}`;
+  const buckets = getSupabaseBuckets();
+  const canvas = await renderWorkshopCanvas(svg, state);
+  const lamina = await canvasToWebpBlob(canvas, 1600, 0.82);
+  const laminaPath = `pedidos/${leadId}/lamina.webp`;
+  if (!lamina || !(await uploadStorageObject(buckets.leads, laminaPath, lamina))) {
+    throw new Error("lamina");
+  }
+
+  let huecoPath = "";
+  if (window.__crealoHolePhoto?.dataUrl) {
+    const hueco = await canvasToWebpBlob(window.__crealoHolePhoto.dataUrl, 1200, 0.82);
+    huecoPath = `pedidos/${leadId}/hueco.webp`;
+    if (!hueco || !(await uploadStorageObject(buckets.leads, huecoPath, hueco))) {
+      throw new Error("hueco");
+    }
+  }
+
+  const saved = await insertLeadRecord({
+    id: leadId,
+    codigo_corto: codigoCorto,
+    cliente_nombre: contact.cliente_nombre,
+    cliente_telefono: contact.cliente_telefono,
+    cliente_zona: contact.cliente_zona,
+    ancho_cm: Number(state.width) || null,
+    alto_cm: Number(state.height) || null,
+    fondo_cm: Number(state.depth) || null,
+    acabado: state.finishName || state.finish || "",
+    frente: state.doors || "",
+    config_json: state,
+    share_url: buildShareUrl(state),
+    lamina_path: laminaPath,
+    foto_hueco_path: huecoPath,
+    estado: "nuevo",
+    consentimiento_rgpd: true,
+  });
+  if (!saved) throw new Error("insert");
+  return { leadId, codigoCorto };
+}
+
 function ensureExportButtons() {
+  ensureLeadFields();
   const actions = document.querySelector(".viewer-actions");
   if (!actions) return;
   if (!actions.querySelector(".btn-csv")) {
@@ -317,7 +417,7 @@ export function bindExportActions({ getState, getConfig, getSvg, getIncludePromp
     setStatus("PNG descargado. Adjúntalo en WhatsApp junto con la foto del hueco.");
   });
 
-  waBtn?.addEventListener("click", () => {
+  waBtn?.addEventListener("click", async () => {
     const result = validate?.();
     if (result && !result.ok) {
       setStatus("Completa las medidas antes de enviar la ficha.");
@@ -326,7 +426,25 @@ export function bindExportActions({ getState, getConfig, getSvg, getIncludePromp
     }
     const config = getConfig();
     const state = getState();
-    const href = whatsappHref("34652391831", buildOrderMessage(state, config, getIncludePrompt()));
+    const contact = readLeadContact();
+    let message = buildOrderMessage(state, config, getIncludePrompt());
+    const originalLabel = waBtn.textContent;
+
+    if (isSupabaseEnabled() && contact.consentimiento_rgpd) {
+      waBtn.disabled = true;
+      waBtn.textContent = "Preparando ficha de taller...";
+      try {
+        const cloud = await withTimeout(prepareCloudLead(state, config, getSvg(), contact), 6500);
+        message = `Ref. Taller: ${cloud.codigoCorto}\n${message}\nFicha privada taller: ${window.location.origin}/taller.html#pedido=${cloud.leadId}`;
+      } catch {
+        message = buildOrderMessage(state, config, getIncludePrompt());
+      } finally {
+        waBtn.disabled = false;
+        waBtn.textContent = originalLabel;
+      }
+    }
+
+    const href = whatsappHref("34652391831", message);
     if (!href) {
       waBtn.setAttribute("disabled", "true");
       setStatus("El WhatsApp de pedidos aún no está publicado.");
