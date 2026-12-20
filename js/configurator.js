@@ -1,4 +1,4 @@
-import { calculateCabinetMetrics, calculateWorkshopSpecs, validateDraft } from "./carpentry-validator.js";
+import { calculateCabinetMetrics, calculateWorkshopSpecs, parseLocaleNumber, validateDraft } from "./carpentry-validator.js";
 import { mountSvg, renderFurnitureSvg } from "./mueble2d-svg.js";
 
 const STORAGE_KEY = "crealo-config-draft";
@@ -25,7 +25,8 @@ function $(form, selector) {
 }
 
 export function computeDespiece(state) {
-  const cuerpos = Math.max(1, Number(state.bodies ?? state.bays) || 1);
+  const parsedBodies = parseLocaleNumber(state.bodies ?? state.bays);
+  const cuerpos = parsedBodies != null && parsedBodies > 0 ? parsedBodies : 1;
   const metrics = calculateCabinetMetrics({ ...state, bodies: cuerpos });
   const line = `Despiece orientativo: ${cuerpos} cuerpo(s) de ${metrics.luzUtilCuerpoCm} cm útiles · tablero ${metrics.espesorMm} mm${metrics.regletasCm ? ` · regleta 2 × ${metrics.regletaPorLadoCm} cm` : ""}`;
   return { ...metrics, line, cuerpos };
@@ -63,16 +64,44 @@ function currentUnit(form) {
 
 function displayFromCm(value, unit) {
   if (value === "" || value == null) return "";
-  const cm = Number(value);
-  if (!Number.isFinite(cm)) return "";
+  const cm = parseLocaleNumber(value);
+  if (cm == null) return "";
   return unit === "mm" ? String(Math.round(cm * 10)) : String(cm);
 }
 
 function cmFromDisplay(value, unit) {
   if (value === "" || value == null) return "";
-  const shown = Number(value);
-  if (!Number.isFinite(shown)) return "";
-  return unit === "mm" ? shown / 10 : shown;
+  const shown = parseLocaleNumber(value);
+  if (shown == null) return "";
+  const cm = unit === "mm" ? shown / 10 : shown;
+  return Number.isFinite(cm) ? cm : "";
+}
+
+function readStorage(storage, key, fallback) {
+  try {
+    const raw = storage.getItem(key);
+    if (raw == null || raw === "") return fallback;
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStorage(storage, key, value) {
+  try {
+    storage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function removeStorage(storage, key) {
+  try {
+    storage.removeItem(key);
+  } catch {
+    /* almacenamiento bloqueado */
+  }
 }
 
 function setMeasureValue(form, key, cmValue) {
@@ -111,12 +140,12 @@ export function readState(form, config) {
     acabadoInterior: interiorId,
     acabadoInteriorName: interior?.name || finish?.name || "",
     tirador: doors === "abierto" ? "" : form.tirador?.value || "unero",
-    regletaSideCm: fit === "empotrado" ? Number(form.querySelector('input[name="regletaSideCm"]:checked')?.value || 2.5) : 0,
+    regletaSideCm: fit === "empotrado" ? parseLocaleNumber(form.querySelector('input[name="regletaSideCm"]:checked')?.value || 2.5) ?? 2.5 : 0,
     cajonesTipo: form.querySelector('input[name="cajonesTipo"]:checked')?.value || "interiores",
     unidadMedida: unit,
     accesoMontaje: form.accesoMontaje?.value || "estandar",
-    desplomeAnchoCm: Number(form.dataset.desplomeAncho || 0),
-    desplomeAltoCm: Number(form.dataset.desplomeAlto || 0),
+    desplomeAnchoCm: parseLocaleNumber(form.dataset.desplomeAncho || 0) ?? 0,
+    desplomeAltoCm: parseLocaleNumber(form.dataset.desplomeAlto || 0) ?? 0,
     includePrompt: form.includePrompt.checked,
   };
   state.despiece = computeDespiece(state);
@@ -159,15 +188,11 @@ function applyState(form, state) {
 
 function saveDraft(state) {
   const { despiece, specs, ...draft } = state;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+  writeStorage(localStorage, STORAGE_KEY, draft);
 }
 
 function loadDraft() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-  } catch {
-    return null;
-  }
+  return readStorage(localStorage, STORAGE_KEY, null);
 }
 
 function draftHasMeasures(state) {
@@ -202,41 +227,45 @@ export function buildShareUrl(state) {
 }
 
 function readShareHash() {
-  const hash = window.location.hash || "";
-  if (!hash.startsWith("#cfg=")) return null;
-  const params = new URLSearchParams(hash.slice(5));
-  const finish = params.get("ac") || "";
-  const interior = params.get("aci") || finish;
-  return {
-    category: params.get("t") || "",
-    fit: params.get("e") || "empotrado",
-    width: params.get("w") || "",
-    height: params.get("h") || "",
-    altoMenor: params.get("hm") || "",
-    techoInclinado: Boolean(params.get("hm")),
-    depth: params.get("d") || "",
-    bodies: params.get("c") || "2",
-    shelves: params.get("b") || "0",
-    drawers: params.get("cj") || "0",
-    rods: params.get("br") || "0",
-    doors: params.get("p") || "abatibles",
-    finish,
-    bicolor: Boolean(interior && finish && interior !== finish),
-    acabadoInterior: interior,
-    tirador: params.get("tr") || "unero",
-    obstacles: (params.get("obs") || "").split(",").filter(Boolean),
-    includePrompt: params.get("ia") !== "0",
-    desplomeAnchoCm: Number(params.get("dw") || 0),
-    desplomeAltoCm: Number(params.get("dh") || 0),
-    accesoMontaje: params.get("acc") || "estandar",
-    regletaSideCm: Number(params.get("rg") || 2.5),
-    cajonesTipo: params.get("ct") || "interiores",
-    unidadMedida: params.get("un") === "mm" ? "mm" : "cm",
-  };
+  try {
+    const hash = window.location.hash || "";
+    if (!hash.startsWith("#cfg=")) return null;
+    const params = new URLSearchParams(hash.slice(5));
+    const finish = params.get("ac") || "";
+    const interior = params.get("aci") || finish;
+    return {
+      category: params.get("t") || "",
+      fit: params.get("e") || "empotrado",
+      width: params.get("w") || "",
+      height: params.get("h") || "",
+      altoMenor: params.get("hm") || "",
+      techoInclinado: Boolean(params.get("hm")),
+      depth: params.get("d") || "",
+      bodies: params.get("c") || "2",
+      shelves: params.get("b") || "0",
+      drawers: params.get("cj") || "0",
+      rods: params.get("br") || "0",
+      doors: params.get("p") || "abatibles",
+      finish,
+      bicolor: Boolean(interior && finish && interior !== finish),
+      acabadoInterior: interior,
+      tirador: params.get("tr") || "unero",
+      obstacles: (params.get("obs") || "").split(",").filter(Boolean),
+      includePrompt: params.get("ia") !== "0",
+      desplomeAnchoCm: parseLocaleNumber(params.get("dw") || 0) ?? 0,
+      desplomeAltoCm: parseLocaleNumber(params.get("dh") || 0) ?? 0,
+      accesoMontaje: params.get("acc") || "estandar",
+      regletaSideCm: parseLocaleNumber(params.get("rg") || 2.5) ?? 2.5,
+      cajonesTipo: params.get("ct") || "interiores",
+      unidadMedida: params.get("un") === "mm" ? "mm" : "cm",
+    };
+  } catch {
+    return null;
+  }
 }
 
 function measureStats(values) {
-  const nums = values.map(Number).filter((value) => Number.isFinite(value) && value > 0);
+  const nums = values.map(parseLocaleNumber).filter((value) => value != null && value > 0);
   if (nums.length < 2) return null;
   const min = Math.min(...nums);
   const max = Math.max(...nums);
@@ -244,15 +273,12 @@ function measureStats(values) {
 }
 
 function readVariants() {
-  try {
-    return JSON.parse(localStorage.getItem(VARIANTS_KEY) || "{}") || {};
-  } catch {
-    return {};
-  }
+  const data = readStorage(localStorage, VARIANTS_KEY, {});
+  return data && typeof data === "object" ? data : {};
 }
 
 function writeVariants(variants) {
-  localStorage.setItem(VARIANTS_KEY, JSON.stringify(variants));
+  writeStorage(localStorage, VARIANTS_KEY, variants);
 }
 
 const STEP_COPY = [
@@ -484,8 +510,8 @@ function applyUnit(form, nextUnit) {
 }
 
 function suggestedBodies(widthCm) {
-  const ancho = Number(widthCm);
-  if (!(ancho >= 45)) return null;
+  const ancho = parseLocaleNumber(widthCm);
+  if (ancho == null || !(ancho >= 45)) return null;
   return ancho < 110 ? 1 : ancho < 175 ? 2 : ancho < 255 ? 3 : ancho < 335 ? 4 : 5;
 }
 
@@ -497,7 +523,8 @@ function interiorProfileGroup(category) {
 }
 
 function interiorProfiles(category, bodies) {
-  const cuerpos = Math.max(1, Number(bodies) || 1);
+  const parsedBodies = parseLocaleNumber(bodies);
+  const cuerpos = parsedBodies != null && parsedBodies > 0 ? parsedBodies : 1;
   const group = interiorProfileGroup(category);
   if (group === "wardrobe") {
     return [
@@ -580,7 +607,7 @@ function ensureSimpleModeUi(form) {
 
 function setCountField(input, value) {
   if (!input) return;
-  const next = Math.max(0, Number(value) || 0);
+  const next = Math.max(0, parseLocaleNumber(value) ?? 0);
   const max = Number(input.max);
   if (Number.isFinite(max) && next > max) input.max = String(next);
   input.value = String(next);
@@ -668,7 +695,7 @@ function syncConditionalFields(form) {
   const fit = form.querySelector('input[name="fit"]:checked')?.value || "empotrado";
   const regletaField = form.querySelector("[data-regleta-field]");
   if (regletaField) regletaField.hidden = fit !== "empotrado";
-  const drawers = Number(form.drawers?.value || 0);
+  const drawers = parseLocaleNumber(form.drawers?.value || 0) ?? 0;
   const cajonesField = form.querySelector("[data-cajones-tipo]");
   if (cajonesField) cajonesField.hidden = !(drawers > 0 && doors !== "abierto");
 }
@@ -1053,7 +1080,7 @@ export function initConfigurator(config) {
   });
 
   draftBanner?.querySelector("[data-draft-reset]")?.addEventListener("click", () => {
-    localStorage.removeItem(STORAGE_KEY);
+    removeStorage(localStorage, STORAGE_KEY);
     window.__crealoHolePhoto = null;
     form.reset();
     applyState(form, {

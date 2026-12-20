@@ -15,6 +15,7 @@ import {
   listLeadRecords,
   loginAdmin,
   logoutAdmin,
+  safeHttpUrl,
   updatePortfolioRecord,
   uploadStorageObject,
 } from "./supabase-lite.js";
@@ -23,6 +24,19 @@ const ESTADOS = ["nuevo", "en_medicion", "presupuestado", "en_taller", "instalad
 
 function $(selector) {
   return document.querySelector(selector);
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function safeAttr(value) {
+  return escapeHtml(value);
 }
 
 function slugify(value) {
@@ -88,7 +102,8 @@ function reviewedWhatsappHref(lead) {
   const ancho = lead.ancho_cm || lead.config_json?.width || "";
   const alto = lead.alto_cm || lead.config_json?.height || "";
   const fondo = lead.fondo_cm || lead.config_json?.depth || "";
-  const text = `Hola ${nombre}, soy Alexander de Créalo. He revisado tu solicitud ${codigo} (${ancho}×${alto}×${fondo} cm). Aquí tienes el croquis interactivo sobre el que trabajamos: ${lead.share_url || ""}`;
+  const share = safeHttpUrl(lead.share_url);
+  const text = `Hola ${nombre}, soy Alexander de Créalo. He revisado tu solicitud ${codigo} (${ancho}×${alto}×${fondo} cm). Aquí tienes el croquis interactivo sobre el que trabajamos: ${share}`;
   return `https://wa.me/${tel}?text=${encodeURIComponent(text)}`;
 }
 
@@ -148,7 +163,10 @@ async function renderLeads() {
   });
   host.replaceChildren();
   if (!filtered.length) {
-    host.innerHTML = `<p class="taller-note">No hay solicitudes con ese filtro.</p>`;
+    const empty = document.createElement("p");
+    empty.className = "taller-note";
+    empty.textContent = "No hay solicitudes con ese filtro.";
+    host.append(empty);
     return;
   }
   filtered.forEach((lead) => {
@@ -156,38 +174,50 @@ async function renderLeads() {
     card.className = `lead-card${lead.id === target ? " is-target" : ""}`;
     card.dataset.leadId = lead.id;
     const phone = String(lead.cliente_telefono || "").replace(/\D/g, "");
+    const shareUrl = safeHttpUrl(lead.share_url);
+    const waHref = phone ? `https://wa.me/${phone}` : "";
+    const reviewedHref = reviewedWhatsappHref(lead);
+    const created = lead.created_at ? new Date(lead.created_at).toLocaleString("es-ES") : "";
+    const acabado = lead.acabado || lead.config_json?.finishName || "pendiente";
     card.innerHTML = `
-      <h3>${lead.codigo_corto || "Sin código"}</h3>
-      <p>${lead.created_at ? new Date(lead.created_at).toLocaleString("es-ES") : ""}</p>
-      <p>${lead.cliente_nombre || "Sin nombre"} · ${lead.cliente_telefono || "sin teléfono"} · ${lead.cliente_zona || "sin zona"}</p>
-      <p>${configSummary(lead)}</p>
-      <p>Acabado: ${lead.acabado || lead.config_json?.finishName || "pendiente"}</p>
+      <h3></h3>
+      <p></p>
+      <p></p>
+      <p></p>
+      <p></p>
       <div class="field">
         <label>Estado
           <select data-lead-estado-edit>
-            ${ESTADOS.map((estadoItem) => `<option value="${estadoItem}" ${lead.estado === estadoItem ? "selected" : ""}>${estadoItem}</option>`).join("")}
+            ${ESTADOS.map((estadoItem) => `<option value="${safeAttr(estadoItem)}" ${lead.estado === estadoItem ? "selected" : ""}>${escapeHtml(estadoItem)}</option>`).join("")}
           </select>
         </label>
       </div>
       <div class="field">
         <label>Notas de taller
-          <textarea data-lead-notas rows="3">${lead.notas_taller || ""}</textarea>
+          <textarea data-lead-notas rows="3"></textarea>
         </label>
       </div>
       <div class="btn-group">
         <button class="btn btn--compact" type="button" data-save-lead>Guardar cambios</button>
         <button class="btn btn--ghost btn--compact" type="button" data-show-photos>Ver fotos y lámina</button>
-        ${lead.share_url ? `<a class="btn btn--ghost btn--compact" href="${lead.share_url}">Abrir diseño en configurador</a>` : ""}
-        ${phone ? `<a class="btn btn--ghost btn--compact" href="https://wa.me/${phone}" target="_blank" rel="noopener noreferrer">Responder por WhatsApp</a>` : ""}
+        ${shareUrl ? `<a class="btn btn--ghost btn--compact" href="${safeAttr(shareUrl)}">Abrir diseño en configurador</a>` : ""}
+        ${waHref ? `<a class="btn btn--ghost btn--compact" href="${safeAttr(waHref)}" target="_blank" rel="noopener noreferrer">Responder por WhatsApp</a>` : ""}
         <button class="btn btn--ghost btn--compact" type="button" data-lead-csv>Pre-despiece (.csv)</button>
-        ${reviewedWhatsappHref(lead) ? `<a class="btn btn--ghost btn--compact" href="${reviewedWhatsappHref(lead)}" target="_blank" rel="noopener noreferrer">Responder con ficha revisada</a>` : ""}
+        ${reviewedHref ? `<a class="btn btn--ghost btn--compact" href="${safeAttr(reviewedHref)}" target="_blank" rel="noopener noreferrer">Responder con ficha revisada</a>` : ""}
         ${canFreePhotos(lead) ? `<button class="btn btn--ghost btn--compact" type="button" data-free-photos>Liberar fotos del almacén</button>` : ""}
       </div>
       <div class="lead-photos" data-lead-photos hidden></div>
     `;
+    const paragraphs = card.querySelectorAll(":scope > p");
+    card.querySelector("h3").textContent = lead.codigo_corto || "Sin código";
+    paragraphs[0].textContent = created;
+    paragraphs[1].textContent = `${lead.cliente_nombre || "Sin nombre"} · ${lead.cliente_telefono || "sin teléfono"} · ${lead.cliente_zona || "sin zona"}`;
+    paragraphs[2].textContent = configSummary(lead);
+    paragraphs[3].textContent = `Acabado: ${acabado}`;
+    card.querySelector("[data-lead-notas]").value = lead.notas_taller || "";
     host.append(card);
   });
-  if (target) host.querySelector(`[data-lead-id="${target}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (target) host.querySelector(`[data-lead-id="${CSS.escape(target)}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 async function renderObras() {
@@ -199,13 +229,15 @@ async function renderObras() {
     const card = document.createElement("article");
     card.className = "obra-card";
     card.innerHTML = `
-      <h3>${row.titulo || "Obra"}</h3>
-      <p>${row.tipo || ""} · ${row.categoria || ""} · ${row.visible === false ? "oculta" : "publicada"}</p>
+      <h3></h3>
+      <p></p>
       <div class="btn-group">
-        <button class="btn btn--ghost btn--compact" type="button" data-hide-obra="${row.id}">Ocultar</button>
-        <button class="btn btn--ghost btn--compact" type="button" data-delete-obra="${row.id}">Eliminar</button>
+        <button class="btn btn--ghost btn--compact" type="button" data-hide-obra="${safeAttr(row.id)}">Ocultar</button>
+        <button class="btn btn--ghost btn--compact" type="button" data-delete-obra="${safeAttr(row.id)}">Eliminar</button>
       </div>
     `;
+    card.querySelector("h3").textContent = row.titulo || "Obra";
+    card.querySelector("p").textContent = `${row.tipo || ""} · ${row.categoria || ""} · ${row.visible === false ? "oculta" : "publicada"}`;
     host.append(card);
   });
 }
@@ -342,10 +374,26 @@ async function boot() {
       const lamina = lead.lamina_path ? await getSignedStorageUrl(bucket, lead.lamina_path) : "";
       const hueco = lead.foto_hueco_path ? await getSignedStorageUrl(bucket, lead.foto_hueco_path) : "";
       photos.hidden = false;
-      photos.innerHTML = `
-        ${lamina ? `<a href="${lamina}" download>Descargar lámina</a><img src="${lamina}" alt="Lámina de taller" />` : "<p>Sin lámina.</p>"}
-        ${hueco ? `<a href="${hueco}" download>Descargar foto del hueco</a><img src="${hueco}" alt="Foto del hueco" />` : "<p>Sin foto del hueco.</p>"}
-      `;
+      photos.replaceChildren();
+      const addPhoto = (url, downloadLabel, alt, emptyLabel) => {
+        const safe = safeHttpUrl(url);
+        if (!safe) {
+          const empty = document.createElement("p");
+          empty.textContent = emptyLabel;
+          photos.append(empty);
+          return;
+        }
+        const link = document.createElement("a");
+        link.href = safe;
+        link.setAttribute("download", "");
+        link.textContent = downloadLabel;
+        const img = document.createElement("img");
+        img.src = safe;
+        img.alt = alt;
+        photos.append(link, img);
+      };
+      addPhoto(lamina, "Descargar lámina", "Lámina de taller", "Sin lámina.");
+      addPhoto(hueco, "Descargar foto del hueco", "Foto del hueco", "Sin foto del hueco.");
     }
   });
 
@@ -380,7 +428,9 @@ async function boot() {
       };
       const notes = [];
       if (tipo === "reel") {
-        record.reel_url = obraForm.reel_url.value.trim();
+        const reelUrl = safeHttpUrl(obraForm.reel_url.value.trim());
+        if (!reelUrl) throw new Error("La URL del reel debe empezar por http:// o https://.");
+        record.reel_url = reelUrl;
       } else if (tipo === "galeria") {
         const file = obraForm.antes.files?.[0];
         if (!file) throw new Error("Elige una foto.");

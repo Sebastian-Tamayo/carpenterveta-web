@@ -11,6 +11,34 @@ function cleanUrl(value) {
   return String(value || "").replace(/\/$/, "");
 }
 
+export function safeHttpUrl(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw, typeof window !== "undefined" ? window.location.origin : "https://invalid.local");
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") return parsed.href;
+  } catch {
+    return "";
+  }
+  return "";
+}
+
+function sanitizeLead(row) {
+  if (!row || typeof row !== "object") return row;
+  return { ...row, share_url: safeHttpUrl(row.share_url) };
+}
+
+function sanitizePortfolio(row) {
+  if (!row || typeof row !== "object") return row;
+  return {
+    ...row,
+    reel_url: safeHttpUrl(row.reel_url),
+    imagen_antes_url: safeHttpUrl(row.imagen_antes_url),
+    imagen_despues_url: safeHttpUrl(row.imagen_despues_url),
+    imagen_url: row.imagen_url != null ? safeHttpUrl(row.imagen_url) : row.imagen_url,
+  };
+}
+
 function readSession() {
   try {
     return JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
@@ -20,8 +48,12 @@ function readSession() {
 }
 
 function writeSession(session) {
-  if (!session) sessionStorage.removeItem(SESSION_KEY);
-  else sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  try {
+    if (!session) sessionStorage.removeItem(SESSION_KEY);
+    else sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  } catch {
+    /* sessionStorage puede estar bloqueado */
+  }
 }
 
 function authHeaders(extra = {}, useSession = false) {
@@ -125,7 +157,7 @@ export async function uploadStorageObject(bucket, path, blob) {
 
 export function getPublicStorageUrl(bucket, path) {
   if (!isSupabaseEnabled() || !bucket || !path) return "";
-  return `${state.url}/storage/v1/object/public/${bucket}/${path}`;
+  return safeHttpUrl(`${state.url}/storage/v1/object/public/${bucket}/${path}`);
 }
 
 export async function getSignedStorageUrl(bucket, path, expiresIn = 3600) {
@@ -137,7 +169,7 @@ export async function getSignedStorageUrl(bucket, path, expiresIn = 3600) {
   });
   const signed = data?.signedURL || data?.signedUrl || "";
   if (!signed) return "";
-  return signed.startsWith("http") ? signed : `${state.url}/storage/v1${signed}`;
+  return safeHttpUrl(signed.startsWith("http") ? signed : `${state.url}/storage/v1${signed}`);
 }
 
 const LEAD_COLUMNS = [
@@ -174,7 +206,8 @@ export async function insertLeadRecord(record = {}) {
   const id = record.id || crypto.randomUUID();
   const payload = { id };
   LEAD_COLUMNS.forEach((column) => {
-    if (column !== "id" && record[column] !== undefined) payload[column] = record[column];
+    if (column === "id" || record[column] === undefined) return;
+    payload[column] = column === "share_url" ? safeHttpUrl(record[column]) : record[column];
   });
   const result = await request("/rest/v1/solicitudes_taller", {
     method: "POST",
@@ -193,7 +226,7 @@ export async function fetchPublicPortfolio() {
     headers: authHeaders(),
   });
   if (!Array.isArray(rows)) return [];
-  return rows.filter((row) => row && row.visible !== false);
+  return rows.filter((row) => row && row.visible !== false).map(sanitizePortfolio);
 }
 
 export async function listLeadRecords() {
@@ -201,7 +234,7 @@ export async function listLeadRecords() {
   const rows = await request("/rest/v1/solicitudes_taller?select=*&order=created_at.desc", {
     headers: authHeaders({}, true),
   });
-  return Array.isArray(rows) ? rows : [];
+  return Array.isArray(rows) ? rows.map(sanitizeLead) : [];
 }
 
 export async function fetchLeadRecord(id) {
@@ -209,7 +242,7 @@ export async function fetchLeadRecord(id) {
   const rows = await request(`/rest/v1/solicitudes_taller?id=eq.${encodeURIComponent(id)}&select=*`, {
     headers: authHeaders({}, true),
   });
-  return Array.isArray(rows) ? rows[0] || null : null;
+  return Array.isArray(rows) ? sanitizeLead(rows[0]) || null : null;
 }
 
 export async function adminUpdateLead(id, patch = {}) {
@@ -230,18 +263,23 @@ export async function listAdminPortfolio() {
   const rows = await request("/rest/v1/portafolio_obras?select=*&order=created_at.desc", {
     headers: authHeaders({}, true),
   });
-  return Array.isArray(rows) ? rows : [];
+  return Array.isArray(rows) ? rows.map(sanitizePortfolio) : [];
 }
 
 export async function insertPortfolioRecord(record = {}) {
   if (!isSupabaseEnabled() || !readSession()?.access_token) return null;
+  const payload = { ...record };
+  if (payload.reel_url !== undefined) payload.reel_url = safeHttpUrl(payload.reel_url);
+  if (payload.imagen_antes_url !== undefined) payload.imagen_antes_url = safeHttpUrl(payload.imagen_antes_url);
+  if (payload.imagen_despues_url !== undefined) payload.imagen_despues_url = safeHttpUrl(payload.imagen_despues_url);
+  if (payload.imagen_url !== undefined) payload.imagen_url = safeHttpUrl(payload.imagen_url);
   const result = await request("/rest/v1/portafolio_obras", {
     method: "POST",
     headers: authHeaders({
       "Content-Type": "application/json",
       Prefer: "return=minimal",
     }, true),
-    body: JSON.stringify(record),
+    body: JSON.stringify(payload),
   });
   return result ? true : null;
 }
