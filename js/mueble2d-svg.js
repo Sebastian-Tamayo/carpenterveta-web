@@ -129,6 +129,9 @@ export function renderFurnitureSvg(state, disclaimer) {
   const plinth = 7 * scale;
   const joint = Math.max(0.8, 0.3 * scale);
   const filler = 2.5 * scale;
+  const usefulY = floorY + 16;
+  const widthDimY = floorY + 36;
+  const planTitleY = widthDimY + 28;
 
   let carcass = `<rect x="${x}" y="${y}" width="${boxW}" height="${boxH}" fill="${fill}" fill-opacity="0.28" stroke="#231F1D" stroke-width="1.6"/>`;
   carcass += `<rect x="${x}" y="${floorY - plinth}" width="${boxW}" height="${plinth}" fill="#231F1D" fill-opacity="0.12" stroke="#231F1D" stroke-width="0.8"/>`;
@@ -157,7 +160,6 @@ export function renderFurnitureSvg(state, disclaimer) {
   let drawing = "";
   if (mode === "interior") {
     drawing += `<rect x="${x + t}" y="${y + t}" width="${Math.max(0, boxW - 2 * t)}" height="${Math.max(0, boxH - plinth - 2 * t)}" fill="#FAF7F2" fill-opacity="0.55"/>`;
-    drawing += `<text x="${x + 4}" y="${y + 12}" font-size="9" fill="#3D5A45">${thicknessMm} mm</text>`;
     const innerW = boxW - 2 * t;
     const bodyW = innerW / bodies;
     for (let i = 0; i <= bodies; i += 1) {
@@ -166,7 +168,7 @@ export function renderFurnitureSvg(state, disclaimer) {
     }
     for (let i = 0; i < bodies; i += 1) {
       const bx = x + t + bodyW * i;
-      drawing += `<text x="${bx + bodyW / 2}" y="${floorY - plinth - 4}" text-anchor="middle" font-size="8" fill="#1C1917">${metrics.luzUtilCuerpoCm} cm útiles</text>`;
+      drawing += `<text x="${bx + bodyW / 2}" y="${usefulY}" text-anchor="middle" font-size="7" fill="#1C1917">${metrics.luzUtilCuerpoCm} cm</text>`;
       if (shelves > 0) {
         for (let s = 1; s <= shelves; s += 1) {
           const sy = y + t + ((boxH - plinth - 2 * t) * s) / (shelves + 1);
@@ -196,7 +198,6 @@ export function renderFurnitureSvg(state, disclaimer) {
         const gw = Math.min(boxW - 8, tvW * scale);
         const gh = Math.min(boxH - plinth - 8, tvH * scale);
         drawing += `<rect x="${x + (boxW - gw) / 2}" y="${y + 10}" width="${gw}" height="${gh}" ${guide}/>`;
-        drawing += `<text x="${x + boxW / 2}" y="${y + 10 + gh + 12}" text-anchor="middle" font-size="9" fill="#3D5A45">${width > 155 ? "TV 65\"" : "TV 55\""}</text>`;
       }
       if (rods > 0) {
         const hangH = height - 7 >= 130 ? 130 : height - 7 >= 100 ? 100 : 0;
@@ -204,18 +205,16 @@ export function renderFurnitureSvg(state, disclaimer) {
           const gw = Math.min(bodyWSafe(boxW, t, bodies), 46 * scale);
           const gh = hangH * scale;
           const ry = y + t + (boxH - plinth) * 0.22;
-          drawing += `<rect x="${x + t + 8}" y="${ry}" width="${gw}" height="${Math.min(gh, floorY - plinth - ry - 4)}" ${guide}/>`;
-          drawing += `<text x="${x + t + 10}" y="${ry + 12}" font-size="8" fill="#3D5A45">${hangH === 130 ? "prenda 130" : "camisa 100 / hombro 46"}</text>`;
+          drawing += `<rect x="${x + t + 8}" y="${ry + 8}" width="${gw}" height="${Math.min(gh, floorY - plinth - ry - 12)}" ${guide}/>`;
         }
       }
       if (shelves > 0) {
         const gapCm = (height - 7) / (shelves + 1);
         if (gapCm >= 32) {
-          const aw = Math.min(32 * scale, boxW - 2 * t - 8);
-          const ah = Math.min(24 * scale, gapCm * scale - 4);
+          const aw = Math.min(32 * scale, Math.max(8, bodyW - 8));
+          const ah = Math.min(24 * scale, gapCm * scale - 6);
           const sy = y + t + ((boxH - plinth - 2 * t) * 1) / (shelves + 1);
-          drawing += `<rect x="${x + t + 6}" y="${sy - ah}" width="${aw}" height="${ah}" ${guide}/>`;
-          drawing += `<text x="${x + t + 8}" y="${sy - 4}" font-size="8" fill="#3D5A45">A4 (32 cm)</text>`;
+          drawing += `<rect x="${x + t + bodyW + 4}" y="${sy - ah - 2}" width="${aw}" height="${Math.max(6, ah)}" ${guide}/>`;
         }
       }
     }
@@ -241,11 +240,11 @@ export function renderFurnitureSvg(state, disclaimer) {
     if (height >= 240) {
       const altilloY = y + 45 * scale;
       drawing += `<line x1="${x + joint}" y1="${altilloY}" x2="${x + boxW - joint}" y2="${altilloY}" stroke="#231F1D" stroke-width="1.2"/>`;
-      drawing += `<text x="${x + boxW - 6}" y="${altilloY - 4}" text-anchor="end" font-size="9" fill="#3D5A45">altillo 45 cm</text>`;
+      drawing += `<text x="${x + boxW + filler + 8}" y="${altilloY + 3}" font-size="8" fill="#3D5A45">altillo 45</text>`;
     }
   }
 
-  const planY = Math.max(floorY, padY + (showScale ? 170 * scale : 0)) + 36;
+  const planY = Math.max(planTitleY, padY + (showScale ? 170 * scale : 0)) + 18;
   const planScale = Math.min(200 / width, 78 / depth);
   const planW = width * planScale;
   const planD = depth * planScale;
@@ -281,7 +280,16 @@ export function renderFurnitureSvg(state, disclaimer) {
     planNote += ` · extracción +45 cm`;
   }
 
-  const vbW = Math.max(420, x + boxW + 36);
+  const legendX = x + boxW + filler + 16;
+  const legend = [];
+  if (mode === "interior") legend.push(`${thicknessMm} mm`);
+  if (showGuides) {
+    const category = String(state.category || "").toLowerCase();
+    if (category.includes("salón") || category.includes("tv")) legend.push(width > 155 ? "Ref. TV 65" : "Ref. TV 55");
+    if (rods > 0 && height - 7 >= 100) legend.push(height - 7 >= 130 ? "Ref. prenda 130" : "Ref. camisa 100");
+    if (shelves > 0 && (height - 7) / (shelves + 1) >= 32) legend.push("Ref. A4 32 cm");
+  }
+  const vbW = Math.max(480, legendX + 108);
   const planNoteY = planY + planD + (drawers > 0 ? Math.max(62, 45 * planScale + 18) : 20);
   const cartelaTop = planNoteY + 22;
   const fecha = new Date().toLocaleDateString("es-ES");
@@ -313,9 +321,10 @@ export function renderFurnitureSvg(state, disclaimer) {
   ${figure}
   ${carcass}
   ${drawing}
-  <text x="${x + boxW / 2}" y="${floorY + 16}" text-anchor="middle" font-size="12" fill="#1C1917">${width} cm</text>
+  <text x="${x + boxW / 2}" y="${widthDimY}" text-anchor="middle" font-size="12" fill="#1C1917">${width} cm</text>
   <text x="${x - 10}" y="${y + boxH / 2}" text-anchor="end" font-size="12" fill="#1C1917">${height} cm</text>
-  <text x="20" y="${planY - 10}" font-family="Georgia, serif" font-size="13" fill="#231F1D">Mini-planta · fondo y apertura</text>
+  ${legend.map((line, index) => `<text x="${legendX}" y="${y + 14 + index * 13}" font-size="8" fill="#3D5A45">${escapeXml(line)}</text>`).join("")}
+  <text x="20" y="${planY - 14}" font-family="Georgia, serif" font-size="13" fill="#231F1D">Mini-planta · fondo y apertura</text>
   ${plan}
   <text x="${planX + planW / 2}" y="${planNoteY}" text-anchor="middle" font-size="12" fill="#1C1917">${escapeXml(planNote)}</text>
   ${cartela
