@@ -65,12 +65,10 @@ export function initInstaEmbeds(reels) {
     const badge = document.createElement("p");
     badge.className = "reel-badge";
     badge.textContent = item.badge;
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = "reel";
+    const card = document.createElement("div");
+    card.className = "reel reel--embed";
     card.dataset.embedUrl = item.originalUrl;
-    card.textContent = "Ver vídeo de taller";
-    card.addEventListener("click", () => mountEmbed(card, item));
+    mountEmbed(card, item);
     const link = document.createElement("a");
     link.href = item.originalUrl;
     link.target = "_blank";
