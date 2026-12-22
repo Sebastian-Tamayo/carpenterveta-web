@@ -13,6 +13,12 @@
     <meta property="og:site_name" content="Créalo — Muebles a medida en madera" />
     <meta property="og:title" content="Créalo · Carpintería y muebles a medida en madera" />
     <meta property="og:description" content="Configura las medidas de tu hueco, visualiza el alzado técnico 2D al instante y solicita estudio a medida de taller sin compromiso." />
+    <meta property="og:url" content="https://crealo-web.vercel.app/" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Créalo · Carpintería y muebles a medida en madera" />
+    <meta name="twitter:description" content="Configura las medidas de tu hueco, visualiza el alzado técnico 2D al instante y solicita estudio a medida de taller sin compromiso." />
+    <link rel="canonical" href="https://crealo-web.vercel.app/" />
+    <link rel="sitemap" type="application/xml" href="https://crealo-web.vercel.app/sitemap.xml" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="css/variables.css" />
     <link rel="stylesheet" href="css/layout.css" />
@@ -22,6 +28,7 @@
         "@context": "https://schema.org",
         "@type": "FurnitureStore",
         "name": "Créalo — Muebles a medida en madera",
+        "url": "https://crealo-web.vercel.app/",
         "founder": "Alexander Olaya Tamayo",
         "telephone": "+34652391831",
         "email": "carpenterveta05092026@gmail.com",
@@ -35,6 +42,21 @@
   </head>
   <body>
     <a class="skip-link" href="#contenido">Saltar al contenido</a>
+    <noscript>
+      <div class="noscript-banner wrap">
+        <p>El diseñador 2D necesita JavaScript. Puedes escribir al taller por WhatsApp al 652 391 831, llamar al mismo número o enviar un correo a carpenterveta05092026@gmail.com.</p>
+        <p>
+          <a href="https://wa.me/34652391831">WhatsApp</a>
+          ·
+          <a href="tel:+34652391831">Llamar</a>
+          ·
+          <a href="mailto:carpenterveta05092026@gmail.com">Email</a>
+        </p>
+      </div>
+    </noscript>
+    <p class="config-fallback wrap hidden" data-config-fallback role="status">
+      No se pudo cargar la configuración del taller. El teléfono, el WhatsApp y el correo siguen disponibles.
+    </p>
 
     <header class="site-header" data-header>
       <div class="site-header__inner wrap">
@@ -203,7 +225,14 @@
           <p class="section__lead">
             Seis líneas de trabajo en madera, incluidos cabeceros y dormitorios a medida. Pulsa una para llevarla al diseñador.
           </p>
-          <div class="grid-cards" data-categories></div>
+          <div class="grid-cards" data-categories>
+            <article class="card"><h3>Armarios empotrados y vestidores</h3><p>Carpintería a medida en madera.</p></article>
+            <article class="card"><h3>Librerías y estanterías de pared a pared</h3><p>Carpintería a medida en madera.</p></article>
+            <article class="card"><h3>Muebles de salón y paneles TV</h3><p>Carpintería a medida en madera.</p></article>
+            <article class="card"><h3>Armarios bajo escalera y buhardillas</h3><p>Carpintería a medida en madera.</p></article>
+            <article class="card"><h3>Mesas macizas y escritorios a medida</h3><p>Carpintería a medida en madera.</p></article>
+            <article class="card"><h3>Aparadores, recibidores y cabeceros</h3><p>Cabeceros y dormitorios a medida</p></article>
+          </div>
         </div>
       </section>
 
@@ -214,8 +243,15 @@
           <p class="section__lead">
             Acabados de referencia. El tono real se confirma en taller con muestra física.
           </p>
-          <button class="lighting-toggle" type="button" data-lighting-toggle>Luz natural de día</button>
-          <div class="swatch-grid" data-finishes data-lighting="day"></div>
+          <button class="lighting-toggle" type="button" data-lighting-toggle aria-pressed="false">Luz natural de día</button>
+          <div class="swatch-grid" data-finishes data-lighting="day">
+            <article class="swatch"><span class="swatch__chip" data-surface="wood" data-hex="#C89D6C"></span><div><strong>Roble Natural</strong><span>Veta natural de poro sedoso</span></div></article>
+            <article class="swatch"><span class="swatch__chip" data-surface="wood" data-hex="#6E472B"></span><div><strong>Nogal Americano</strong><span>Veta profunda nogal tostado</span></div></article>
+            <article class="swatch"><span class="swatch__chip" data-surface="wood" data-hex="#DFC9A6"></span><div><strong>Fresno Nórdico</strong><span>Veta clara luminosa</span></div></article>
+            <article class="swatch"><span class="swatch__chip" data-surface="lacquer" data-hex="#F5F2EB"></span><div><strong>Lacado Blanco Cálido</strong><span>Laca mate tacto seda</span></div></article>
+            <article class="swatch"><span class="swatch__chip" data-surface="lacquer" data-hex="#D6CEC2"></span><div><strong>Lacado Arena Mate</strong><span>Laca mate cálida antihuella</span></div></article>
+            <article class="swatch"><span class="swatch__chip" data-surface="lacquer" data-hex="#6B7F73"></span><div><strong>Lacado Verde Salvia</strong><span>Laca mate verde taller</span></div></article>
+          </div>
         </div>
       </section>
 
@@ -472,7 +508,7 @@
                     <label class="btn btn--ghost btn--compact" for="hole-photo-input">Elegir archivo</label>
                     <span class="file-picker__name" data-file-name>Ningún archivo elegido</span>
                   </div>
-                  <p class="hole-photo-box__hint">La foto no se sube. Si puedes, hazla vertical de suelo a techo, con el rodapié a la vista.</p>
+                  <p class="hole-photo-box__hint">La foto se trata en este navegador. Si aceptas el consentimiento y hay conexión, también puede guardarse para el estudio del taller. Si puedes, hazla vertical de suelo a techo, con el rodapié a la vista.</p>
                   <div data-hole-photo-preview hidden></div>
                 </div>
                 <label class="check">
@@ -486,7 +522,7 @@
                 </div>
               </div>
 
-              <div class="btn-group" style="margin-top: 1rem">
+              <div class="btn-group config-nav">
                 <button class="btn btn--ghost" type="button" data-prev>Anterior</button>
                 <button class="btn" type="button" data-next>Siguiente</button>
               </div>
@@ -554,11 +590,25 @@
             <form class="express-lead-card__form" data-express-form>
               <div class="field">
                 <label for="express-category">Tipo de mueble</label>
-                <select id="express-category" name="category" data-express-category></select>
+                <select id="express-category" name="category" data-express-category>
+                  <option>Armarios empotrados y vestidores</option>
+                  <option>Librerías y estanterías de pared a pared</option>
+                  <option>Muebles de salón y paneles TV</option>
+                  <option>Armarios bajo escalera y buhardillas</option>
+                  <option>Mesas macizas y escritorios a medida</option>
+                  <option>Aparadores, recibidores y cabeceros</option>
+                </select>
               </div>
               <div class="field">
                 <label for="express-finish">Acabado</label>
-                <select id="express-finish" name="finish" data-express-finish></select>
+                <select id="express-finish" name="finish" data-express-finish>
+                  <option>Roble Natural</option>
+                  <option>Nogal Americano</option>
+                  <option>Fresno Nórdico</option>
+                  <option>Lacado Blanco Cálido</option>
+                  <option>Lacado Arena Mate</option>
+                  <option>Lacado Verde Salvia</option>
+                </select>
               </div>
               <div class="field">
                 <label for="express-width">Ancho aproximado (cm)</label>
@@ -566,9 +616,16 @@
               </div>
               <div class="field">
                 <label for="express-note">Nota</label>
-                <textarea id="express-note" name="note" rows="3"></textarea>
+                <textarea id="express-note" name="note" rows="3" maxlength="500"></textarea>
               </div>
+              <label class="check">
+                <input type="checkbox" name="express_consent" required />
+                Acepto el envío de estos datos a Créalo únicamente para estudiar mi consulta a medida.
+              </label>
+              <p><a href="#privacidad" data-open-privacy>Privacidad y protección de datos</a></p>
+              <input class="hp-field" type="text" name="website_url" tabindex="-1" autocomplete="off" aria-hidden="true" />
               <button class="btn" type="submit">Enviar consulta por WhatsApp</button>
+              <p class="send-status" data-express-status aria-live="polite"></p>
             </form>
           </article>
         </div>
@@ -611,6 +668,16 @@
           </div>
         </div>
       </section>
+
+      <section class="section" id="privacidad" aria-labelledby="privacidad-title">
+        <div class="wrap">
+          <span class="section__eyebrow">Privacidad</span>
+          <h2 class="section__title" id="privacidad-title">Privacidad y protección de datos</h2>
+          <p>Responsable: Alexander Olaya Tamayo (Créalo). Contacto: carpenterveta05092026@gmail.com / +34 652 391 831.</p>
+          <p>La finalidad exclusiva es estudiar las medidas y fotografías del hueco aportadas voluntariamente para elaborar propuestas de carpintería a medida. El borrador del diseñador se guarda en este navegador. Si aceptas el consentimiento, la ficha y la foto pueden enviarse al almacén del taller para esa misma finalidad. No hay pagos online ni cesión comercial a terceros. El alojamiento de esas fichas está en infraestructura europea.</p>
+          <p>Puedes pedir el acceso o el borrado inmediato escribiendo al correo o al WhatsApp del taller.</p>
+        </div>
+      </section>
     </main>
 
     <footer class="site-footer">
@@ -627,7 +694,7 @@
           <p><a href="#preguntas">Preguntas</a></p>
           <p><a data-instagram href="https://www.instagram.com/carpenter.veta/" rel="noopener noreferrer" target="_blank">Instagram</a></p>
           <p><a data-tiktok href="https://www.tiktok.com/@carpenterveta" rel="noopener noreferrer" target="_blank">TikTok</a></p>
-          <p><button type="button" class="footer-privacy" data-open-privacy>Privacidad y protección de datos</button></p>
+          <p><a href="#privacidad" data-open-privacy>Privacidad y protección de datos</a></p>
         </nav>
         <div>
           <p><a data-tel href="tel:+34652391831">652 391 831</a></p>
@@ -637,14 +704,14 @@
       </div>
       <div class="wrap site-footer__legal">
         <p data-disclaimer></p>
-        <p>© <span data-year></span> Créalo. Croquis orientativo. Sin cobro en la web.</p>
+        <p>© <span data-year>2026</span> Créalo. Croquis orientativo. Sin cobro en la web.</p>
       </div>
     </footer>
 
     <dialog id="privacy-dialog" class="atelier-dialog" aria-labelledby="privacy-dialog-title">
       <h2 id="privacy-dialog-title">Privacidad y protección de datos</h2>
       <p>Responsable: Alexander Olaya Tamayo (Créalo). Contacto: carpenterveta05092026@gmail.com / +34 652 391 831.</p>
-      <p>La finalidad exclusiva es estudiar las medidas y fotografías del hueco aportadas voluntariamente para elaborar propuestas de carpintería a medida. No hay pagos online, no hay cesión comercial a terceros y el alojamiento está en infraestructura europea.</p>
+      <p>La finalidad exclusiva es estudiar las medidas y fotografías del hueco aportadas voluntariamente para elaborar propuestas de carpintería a medida. El borrador del diseñador se guarda en este navegador. Si aceptas el consentimiento, la ficha y la foto pueden enviarse al almacén del taller para esa misma finalidad. No hay pagos online ni cesión comercial a terceros. El alojamiento de esas fichas está en infraestructura europea.</p>
       <p>Puedes pedir el acceso o el borrado inmediato escribiendo al correo o al WhatsApp del taller.</p>
       <button class="btn" type="button" data-close-privacy>Cerrar</button>
     </dialog>

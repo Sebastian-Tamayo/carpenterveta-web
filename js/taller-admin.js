@@ -295,8 +295,16 @@ async function previewCropWeight(form) {
 }
 
 async function boot() {
-  const response = await fetch("data/site-config.json", { cache: "no-store" });
-  const config = await response.json();
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 8000);
+  let config;
+  try {
+    const response = await fetch("data/site-config.json", { cache: "no-store", signal: controller.signal });
+    if (!response.ok) throw new Error("config");
+    config = await response.json();
+  } finally {
+    window.clearTimeout(timer);
+  }
   initSupabaseConfig(config.supabase);
   const warning = $("[data-supabase-warning]");
   if (warning) warning.hidden = Boolean(config.supabase?.url);

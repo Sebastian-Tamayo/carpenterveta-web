@@ -460,7 +460,7 @@ function ensureExtraFields(form, config) {
         <label class="btn btn--ghost btn--compact" for="hole-photo-input">Elegir archivo</label>
         <span class="file-picker__name" data-file-name>Ningún archivo elegido</span>
       </div>
-      <p class="hole-photo-box__hint">La foto no se sube. Si puedes, hazla vertical de suelo a techo, con el rodapié a la vista.</p>
+      <p class="hole-photo-box__hint">La foto se trata en este navegador. Si aceptas el consentimiento y hay conexión, también puede guardarse para el estudio del taller. Si puedes, hazla vertical de suelo a techo, con el rodapié a la vista.</p>
       <div data-hole-photo-preview hidden></div>`;
     (form.querySelector('[data-step="5"]') || step4).append(box);
   }
@@ -1011,6 +1011,12 @@ export function initConfigurator(config) {
     const fileName = form.querySelector("[data-file-name]");
     if (fileName) fileName.textContent = file?.name || "Ningún archivo elegido";
     if (!file) return;
+    if (file.size > 12 * 1024 * 1024) {
+      if (hint) hint.textContent = "La foto supera 12 MB. Elige una imagen más ligera.";
+      event.target.value = "";
+      if (fileName) fileName.textContent = "Ningún archivo elegido";
+      return;
+    }
     try {
       const originalWidth = await resizeHolePhoto(file);
       renderPhotoPreview(form);
@@ -1018,7 +1024,7 @@ export function initConfigurator(config) {
         hint.textContent =
           originalWidth < 700
             ? "La foto es estrecha. Recomendamos una foto vertical de suelo a techo donde se vea el rodapié."
-            : "Foto guardada solo en este navegador. No se sube a ningún servidor.";
+            : "Foto guardada en este navegador. Si aceptas el consentimiento, también puede enviarse al taller.";
       }
     } catch {
       if (hint) hint.textContent = "No se pudo leer la imagen. Prueba con otra foto.";

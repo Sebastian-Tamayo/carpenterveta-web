@@ -21,6 +21,13 @@ function applyPalette(palette) {
   if (palette.accentTech) root.style.setProperty("--accent-tech", palette.accentTech);
 }
 
+function paintSwatchChips(root = document) {
+  root.querySelectorAll(".swatch__chip[data-hex]").forEach((chip) => {
+    const hex = chip.getAttribute("data-hex") || "";
+    if (/^#[0-9A-Fa-f]{6}$/.test(hex)) chip.style.background = hex;
+  });
+}
+
 function fillCategories(categories, notes = {}) {
   const host = document.querySelector("[data-categories]");
   if (!host) return;
@@ -28,14 +35,16 @@ function fillCategories(categories, notes = {}) {
   (categories || []).forEach((name) => {
     const card = document.createElement("article");
     card.className = "card";
-    const note = notes[name] || "Carpintería a medida en madera.";
-    card.innerHTML = `<h3>${name}</h3><p>${note}</p>`;
+    const title = document.createElement("h3");
+    title.textContent = name;
+    const note = document.createElement("p");
+    note.textContent = notes[name] || "Carpintería a medida en madera.";
     const btn = document.createElement("button");
     btn.className = "btn btn--ghost";
     btn.type = "button";
     btn.dataset.pickCategory = name;
     btn.textContent = "Llevar al diseñador";
-    card.append(btn);
+    card.append(title, note, btn);
     host.append(card);
   });
 }
@@ -50,13 +59,26 @@ function fillFinishes(finishes) {
     const surface = finish.surfaceType || "wood";
     item.dataset.surface = surface;
     item.dataset.lighting = document.querySelector("[data-finishes]")?.dataset.lighting || "day";
-    item.innerHTML = `<span class="swatch__chip" data-surface="${surface}" style="background:${finish.hex}"></span><div><strong>${finish.name}</strong><span>${finish.touchNote || ""}</span></div>`;
+    const chip = document.createElement("span");
+    chip.className = "swatch__chip";
+    chip.dataset.surface = surface;
+    chip.dataset.hex = finish.hex || "";
+    const copy = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = finish.name || "";
+    const touch = document.createElement("span");
+    touch.textContent = finish.touchNote || "";
+    copy.append(name, touch);
+    item.append(chip, copy);
     host.append(item);
   });
-  const note = document.createElement("p");
-  note.className = "swatch-note";
-  note.textContent = "Llevamos muestras físicas reales de maderas y lacados en la visita técnica de medición.";
-  host.after(note);
+  paintSwatchChips(host);
+  if (!host.parentElement?.querySelector(".swatch-note")) {
+    const note = document.createElement("p");
+    note.className = "swatch-note";
+    note.textContent = "Llevamos muestras físicas reales de maderas y lacados en la visita técnica de medición.";
+    host.after(note);
+  }
 }
 
 function scrollDesignerIntoView() {
@@ -87,12 +109,15 @@ function bindCaseStudies(config) {
 
 function bindPrivacyDialog() {
   const dialog = document.querySelector("#privacy-dialog");
-  if (!dialog) return;
+  if (!dialog || dialog.dataset.bound === "true") return;
+  dialog.dataset.bound = "true";
   document.addEventListener("click", (event) => {
     const opener = event.target.closest("[data-open-privacy]");
     if (opener) {
-      event.preventDefault();
-      dialog.showModal();
+      if (typeof dialog.showModal === "function") {
+        event.preventDefault();
+        dialog.showModal();
+      }
       return;
     }
     if (event.target.closest("[data-close-privacy]")) dialog.close();
@@ -251,21 +276,51 @@ function fillExpress(config) {
   if (!form) return;
   const category = form.querySelector("[data-express-category]");
   const finish = form.querySelector("[data-express-finish]");
-  (config.categories || []).forEach((name) => {
-    const option = document.createElement("option");
-    option.value = name;
-    option.textContent = name;
-    category.append(option);
-  });
-  (config.woodFinishes || []).forEach((item) => {
-    const option = document.createElement("option");
-    option.value = item.name;
-    option.textContent = item.name;
-    finish.append(option);
-  });
+  if (category && !(category.options && category.options.length)) {
+    (config.categories || []).forEach((name) => {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name;
+      category.append(option);
+    });
+  } else if (category && config.categories?.length) {
+    const current = category.value;
+    category.replaceChildren();
+    config.categories.forEach((name) => {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name;
+      category.append(option);
+    });
+    if ([...category.options].some((option) => option.value === current)) category.value = current;
+  }
+  if (finish && config.woodFinishes?.length) {
+    const current = finish.value;
+    finish.replaceChildren();
+    config.woodFinishes.forEach((item) => {
+      const option = document.createElement("option");
+      option.value = item.name;
+      option.textContent = item.name;
+      finish.append(option);
+    });
+    if ([...finish.options].some((option) => option.value === current)) finish.value = current;
+  }
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const note = form.note.value.trim();
+    const status = form.querySelector("[data-express-status]");
+    const setStatus = (text) => {
+      if (status) status.textContent = text;
+    };
+    if (form.website_url?.value.trim()) {
+      setStatus("No se pudo enviar la consulta.");
+      return;
+    }
+    if (!form.express_consent?.checked) {
+      setStatus("Marca el consentimiento de privacidad antes de enviar la consulta.");
+      form.express_consent?.focus();
+      return;
+    }
+    const note = form.note.value.trim().slice(0, 500);
     const lines = [
       "Hola, quiero una consulta express de mueble a medida.",
       `Tipología: ${category.value}`,
@@ -274,8 +329,25 @@ function fillExpress(config) {
       note ? `Nota: ${note}` : "",
       "Adjunto foto del hueco.",
     ].filter(Boolean);
-    const href = whatsappHref("34652391831", lines.join("\n"));
-    if (href) window.open(href, "_blank", "noopener,noreferrer");
+    const fingerprint = lines.join("|");
+    try {
+      const last = JSON.parse(sessionStorage.getItem("crealo-last-express") || "null");
+      if (last?.fingerprint === fingerprint && Date.now() - Number(last.at || 0) < 20000) {
+        setStatus("La consulta ya se abrió hace un momento. Revisa WhatsApp.");
+        return;
+      }
+      sessionStorage.setItem("crealo-last-express", JSON.stringify({ fingerprint, at: Date.now() }));
+    } catch {
+      /* sessionStorage puede estar bloqueado */
+    }
+    const phone = config.brand?.whatsappPublicE164 || "34652391831";
+    const href = whatsappHref(phone, lines.join("\n"));
+    if (href) {
+      window.open(href, "_blank", "noopener,noreferrer");
+      setStatus("Se abrió WhatsApp con la consulta.");
+    } else {
+      setStatus("El WhatsApp del taller aún no está publicado.");
+    }
   });
 }
 
@@ -300,10 +372,135 @@ function bindNav() {
   });
 }
 
+const FALLBACK_CONFIG = {
+  brand: {
+    name: "Créalo",
+    tagline: "Muebles a medida y carpintería en madera",
+    owner: "Alexander Olaya Tamayo",
+    region: "Territorio nacional",
+    whatsappOrdersE164: "+34652391831",
+    whatsappPublicE164: "+34652391831",
+    phoneDisplay: "652 391 831",
+    email: "carpenterveta05092026@gmail.com",
+  },
+  socials: {
+    instagramProfile: "https://www.instagram.com/carpenter.veta/",
+    tiktokProfile: "https://www.tiktok.com/@carpenterveta",
+    featuredReels: [
+      "https://www.instagram.com/p/Cfl6zCBobZa/",
+      "https://www.instagram.com/reel/Cqls6fgoUYn/",
+    ],
+  },
+  categories: [
+    "Armarios empotrados y vestidores",
+    "Librerías y estanterías de pared a pared",
+    "Muebles de salón y paneles TV",
+    "Armarios bajo escalera y buhardillas",
+    "Mesas macizas y escritorios a medida",
+    "Aparadores, recibidores y cabeceros",
+  ],
+  categoryNotes: {
+    "Aparadores, recibidores y cabeceros": "Cabeceros y dormitorios a medida",
+  },
+  woodFinishes: [
+    { id: "roble-natural", name: "Roble Natural", hex: "#C89D6C", surfaceType: "wood", touchNote: "Veta natural de poro sedoso" },
+    { id: "nogal-tostado", name: "Nogal Americano", hex: "#6E472B", surfaceType: "wood", touchNote: "Veta profunda nogal tostado" },
+    { id: "fresno-claro", name: "Fresno Nórdico", hex: "#DFC9A6", surfaceType: "wood", touchNote: "Veta clara luminosa" },
+    { id: "laca-blanco", name: "Lacado Blanco Cálido", hex: "#F5F2EB", surfaceType: "lacquer", touchNote: "Laca mate tacto seda" },
+    { id: "laca-arena", name: "Lacado Arena Mate", hex: "#D6CEC2", surfaceType: "lacquer", touchNote: "Laca mate cálida antihuella" },
+    { id: "laca-salvia", name: "Lacado Verde Salvia", hex: "#6B7F73", surfaceType: "lacquer", touchNote: "Laca mate verde taller" },
+  ],
+  workshopPresets: [
+    {
+      id: "vestidor-empotrado",
+      title: "Vestidor pared a pared",
+      subtitle: "240 × 255 × 60 cm · 3 cuerpos",
+      category: "Armarios empotrados y vestidores",
+      fit: "empotrado",
+      width: 240,
+      height: 255,
+      depth: 60,
+      bodies: 3,
+      bays: 3,
+      shelves: 6,
+      drawers: 4,
+      rods: 2,
+      rails: 2,
+      doors: "abatibles",
+    },
+    {
+      id: "bajo-escalera",
+      title: "Armario bajo escalera",
+      subtitle: "210 × 220/110 × 55 cm · aprovechamiento",
+      category: "Armarios bajo escalera y buhardillas",
+      fit: "bajo-escalera",
+      width: 210,
+      height: 220,
+      heightMin: 110,
+      altoMenor: 110,
+      slopedCeiling: true,
+      techoInclinado: true,
+      depth: 55,
+      bodies: 3,
+      bays: 3,
+      shelves: 5,
+      drawers: 3,
+      rods: 1,
+      rails: 1,
+      doors: "abatibles",
+    },
+    {
+      id: "libreria-salon",
+      title: "Librería y salón TV",
+      subtitle: "300 × 240 × 40 cm · frente mixto",
+      category: "Librerías y estanterías de pared a pared",
+      fit: "empotrado",
+      width: 300,
+      height: 240,
+      depth: 40,
+      bodies: 4,
+      bays: 4,
+      shelves: 12,
+      drawers: 2,
+      rods: 0,
+      rails: 0,
+      doors: "abatibles",
+    },
+    {
+      id: "gabanero-entrada",
+      title: "Gabanero de recibidor",
+      subtitle: "140 × 245 × 45 cm · fondo reducido",
+      category: "Aparadores, recibidores y cabeceros",
+      fit: "empotrado",
+      width: 140,
+      height: 245,
+      depth: 45,
+      bodies: 2,
+      bays: 2,
+      shelves: 5,
+      drawers: 2,
+      rods: 0,
+      rails: 0,
+      doors: "abatibles",
+    },
+  ],
+  portfolioBeforeAfter: [],
+  portfolioGallery: [],
+  legalDisclaimerPlano:
+    "Croquis técnico 2D orientativo generado en Créalo — Sujeto a verificación de escuadras, desplomes y medición oficial de taller.",
+  supabase: {},
+};
+
 async function loadConfig() {
-  const response = await fetch("data/site-config.json", { cache: "no-store" });
-  if (!response.ok) throw new Error("No se pudo leer data/site-config.json");
-  return response.json();
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch("data/site-config.json", { cache: "no-store", signal: controller.signal });
+    if (!response.ok) throw new Error("No se pudo leer data/site-config.json");
+    return await response.json();
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
 
 function galleryFromRow(row) {
@@ -366,9 +563,7 @@ async function hydratePortfolio(config) {
   initInstaEmbeds(reels);
 }
 
-async function main() {
-  bindNav();
-  const config = await loadConfig();
+function bootUi(config) {
   initSupabaseConfig(config.supabase);
   applyPalette(config.brand?.palette);
   bindContacts(config);
@@ -393,19 +588,31 @@ async function main() {
     });
     const rgpd = document.querySelector("[name=consentimiento_rgpd]")?.closest("label");
     if (rgpd && !rgpd.parentElement?.querySelector("[data-open-privacy]")) {
-      const link = document.createElement("button");
-      link.type = "button";
+      const link = document.createElement("a");
+      link.href = "#privacidad";
       link.className = "privacy-inline";
       link.dataset.openPrivacy = "";
       link.textContent = "Privacidad y protección de datos";
       rgpd.after(link);
     }
   }
-  document.documentElement.dataset.configLoaded = "true";
-  hydratePortfolio(config);
 }
 
-main().catch((error) => {
-  console.error(error);
-  document.documentElement.dataset.configLoaded = "false";
-});
+async function main() {
+  bindNav();
+  bindPrivacyDialog();
+  paintSwatchChips();
+  let config = FALLBACK_CONFIG;
+  try {
+    config = await loadConfig();
+    document.documentElement.dataset.configLoaded = "true";
+  } catch (error) {
+    console.error(error);
+    document.documentElement.dataset.configLoaded = "false";
+    document.querySelector("[data-config-fallback]")?.classList.remove("hidden");
+  }
+  bootUi(config);
+  if (document.documentElement.dataset.configLoaded === "true") hydratePortfolio(config);
+}
+
+main();

@@ -2,14 +2,38 @@ function isWebp(path) {
   return typeof path === "string" && path.toLowerCase().includes(".webp");
 }
 
+function escapeAttr(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function safeImageUrl(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw, window.location.origin);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") return parsed.href;
+  } catch {
+    return "";
+  }
+  return "";
+}
+
 export function initBeforeAfter(pairs) {
   const section = document.querySelector("[data-before-after-section]");
   const host = document.querySelector("[data-before-after]");
   if (!section || !host) return;
 
-  const valid = (pairs || []).filter(
-    (item) => item && isWebp(item.before) && isWebp(item.after)
-  );
+  const valid = (pairs || [])
+    .map((item) => ({
+      ...item,
+      before: safeImageUrl(item?.before),
+      after: safeImageUrl(item?.after),
+    }))
+    .filter((item) => item && isWebp(item.before) && isWebp(item.after));
 
   if (valid.length === 0) {
     section.classList.add("hidden");
@@ -27,10 +51,10 @@ export function initBeforeAfter(pairs) {
     figure.className = "ba";
     figure.style.setProperty("--split", "50%");
     figure.innerHTML = `
-      <img src="${item.before}" alt="${item.altBefore || item.title || "Hueco original"}" loading="lazy" decoding="async" />
+      <img src="${escapeAttr(item.before)}" alt="${escapeAttr(item.altBefore || item.title || "Hueco original")}" loading="lazy" decoding="async" />
       <span class="ba__label ba__label--before">Hueco original</span>
       <div class="ba__after">
-        <img src="${item.after}" alt="${item.altAfter || "Mueble instalado"}" loading="lazy" decoding="async" />
+        <img src="${escapeAttr(item.after)}" alt="${escapeAttr(item.altAfter || "Mueble instalado")}" loading="lazy" decoding="async" />
         <span class="ba__label ba__label--after">Mueble instalado</span>
       </div>
       <label class="field ba__control">

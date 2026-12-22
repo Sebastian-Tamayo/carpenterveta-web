@@ -68,7 +68,24 @@ export function initInstaEmbeds(reels) {
     const card = document.createElement("div");
     card.className = "reel reel--embed";
     card.dataset.embedUrl = item.originalUrl;
-    mountEmbed(card, item);
+    const play = document.createElement("button");
+    play.type = "button";
+    play.className = "btn btn--ghost";
+    play.textContent = "Ver publicación";
+    play.addEventListener("click", () => mountEmbed(card, item));
+    card.append(play);
+    if ("IntersectionObserver" in window) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            mountEmbed(card, item);
+            observer.disconnect();
+          }
+        },
+        { rootMargin: "120px" }
+      );
+      observer.observe(card);
+    }
     const link = document.createElement("a");
     link.href = item.originalUrl;
     link.target = "_blank";
