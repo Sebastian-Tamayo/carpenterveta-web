@@ -327,7 +327,7 @@ function ensureLeadFields() {
       <input type="checkbox" name="consentimiento_rgpd" />
       Acepto el envío de mis medidas y foto del hueco a Créalo únicamente para estudiar mi presupuesto a medida.
     </label>
-    <input type="text" name="website_url" id="crealo-hp-field" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;" />`;
+    <input class="hp-field" type="text" name="website_url" id="crealo-hp-field" tabindex="-1" autocomplete="off" aria-hidden="true" />`;
   const actions = host.querySelector(".viewer-actions");
   if (actions) actions.before(box);
   else host.append(box);
@@ -524,7 +524,28 @@ export function bindExportActions({ getState, getConfig, getSvg, getIncludePromp
       let message = buildOrderMessage(state, config, getIncludePrompt());
 
       const honeypotFilled = Boolean(contact.website_url);
-      if (!honeypotFilled && isSupabaseEnabled() && contact.consentimiento_rgpd) {
+      if (honeypotFilled) {
+        setStatus("No se pudo enviar la ficha.");
+        return;
+      }
+      if (!contact.consentimiento_rgpd) {
+        setStatus("Marca el consentimiento de privacidad antes de enviar la ficha.");
+        document.querySelector("[name=consentimiento_rgpd]")?.focus();
+        return;
+      }
+      const ordersPhone = config.brand?.whatsappOrdersE164 || config.brand?.whatsappPublicE164 || "34652391831";
+      try {
+        const lastSend = readStorageJson(sessionStorage, "crealo-last-whatsapp", null);
+        const fingerprint = leadFingerprint(state, contact);
+        if (lastSend?.fingerprint === fingerprint && Date.now() - Number(lastSend.at || 0) < 20000) {
+          setStatus("La ficha ya se abrió hace un momento. Revisa WhatsApp.");
+          return;
+        }
+        writeStorageJson(sessionStorage, "crealo-last-whatsapp", { fingerprint, at: Date.now() });
+      } catch {
+        /* sessionStorage puede estar bloqueado */
+      }
+      if (isSupabaseEnabled() && contact.consentimiento_rgpd) {
         const fingerprint = leadFingerprint(state, contact);
         const lastLead = readLastLead();
         const reuse =
@@ -556,7 +577,7 @@ export function bindExportActions({ getState, getConfig, getSvg, getIncludePromp
         }
       }
 
-      const href = whatsappHref("34652391831", message);
+      const href = whatsappHref(ordersPhone, message);
       if (!href) {
         setStatus("El WhatsApp de pedidos aún no está publicado.");
         return;
@@ -569,7 +590,10 @@ export function bindExportActions({ getState, getConfig, getSvg, getIncludePromp
         const state = getState();
         const config = getConfig();
         const message = `${buildOrderMessage(state, config, getIncludePrompt())}\n${buildShareUrl(state)}`;
-        openWhatsapp(message);
+        const fallbackPhone = getConfig()?.brand?.whatsappOrdersE164 || "34652391831";
+        const fallbackHref = whatsappHref(fallbackPhone, message);
+        if (fallbackHref) window.open(fallbackHref, "_blank", "noopener,noreferrer");
+        else openWhatsapp(message);
         setStatus("Se abrió WhatsApp con la ficha. Adjunta la foto original del hueco y, si puedes, el PNG del croquis.");
       } catch {
         window.open("https://wa.me/34652391831", "_blank", "noopener,noreferrer");
@@ -613,7 +637,7 @@ export function bindExportActions({ getState, getConfig, getSvg, getIncludePromp
       lines.push(item.url);
       lines.push("");
     });
-    const href = whatsappHref("34652391831", lines.join("\n"));
+    const href = whatsappHref(getConfig()?.brand?.whatsappOrdersE164 || "34652391831", lines.join("\n"));
     if (href) window.open(href, "_blank", "noopener,noreferrer");
   });
 
